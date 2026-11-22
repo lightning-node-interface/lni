@@ -16,16 +16,17 @@ const run = (command, args) => {
   if (result.status !== 0) process.exit(result.status ?? 1)
 }
 mkdirSync(resolve(root, 'generated'), { recursive: true })
+// napi-rs CLI 3 forwards arguments after `--` to cargo.
 run('napi', [
   'build',
-  '.',
   '--platform',
   '--dts',
   'generated/index.d.ts',
   '--js',
   'native.js',
-  '--cargo-flags=--locked',
   ...process.argv.slice(2),
+  '--',
+  '--locked',
 ])
 const declarations = resolve(root, 'generated/index.d.ts')
 writeFileSync(declarations, readFileSync(declarations, 'utf8').replace(/[ \t]+$/gm, ''))

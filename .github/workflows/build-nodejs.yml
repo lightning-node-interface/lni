@@ -43,22 +43,22 @@ jobs:
       # actions/setup-node@v4
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
-          node-version: '22'
+          node-version: '22.23.4'
       # dtolnay/rust-toolchain@stable
       - uses: dtolnay/rust-toolchain@4be9e76fd7c4901c61fb841f559994984270fce7
         with:
-          toolchain: stable
+          toolchain: 1.96.1
           targets: x86_64-unknown-linux-gnu
       - name: Install pinned JavaScript tools
-        run: node .yarn/releases/yarn-4.6.0.cjs install --immutable --mode=skip-build
+        run: node .yarn/releases/yarn-4.18.1.cjs install --immutable --mode=skip-build
       - name: Check native dependency policy
         run: node scripts/check-native-deps.cjs
       - name: Build release addon and regenerate bindings
-        run: node .yarn/releases/yarn-4.6.0.cjs build --target x86_64-unknown-linux-gnu
+        run: node .yarn/releases/yarn-4.18.1.cjs build --target x86_64-unknown-linux-gnu
       - name: Check helper types and offline Lexe tests
         run: |
-          node .yarn/releases/yarn-4.6.0.cjs typecheck
-          node .yarn/releases/yarn-4.6.0.cjs test
+          node .yarn/releases/yarn-4.18.1.cjs typecheck
+          node .yarn/releases/yarn-4.18.1.cjs test
       - name: Pack and test an isolated consumer install
         run: node scripts/test-install.cjs
       # actions/upload-artifact@v4
@@ -78,17 +78,17 @@ jobs:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
-          node-version: '22'
+          node-version: '22.23.4'
       - name: Install pinned packaging tools
-        run: node .yarn/releases/yarn-4.6.0.cjs install --immutable --mode=skip-build
+        run: node .yarn/releases/yarn-4.18.1.cjs install --immutable --mode=skip-build
       - name: Test release validation gates
-        run: node .yarn/releases/yarn-4.6.0.cjs test:release
+        run: node .yarn/releases/yarn-4.18.1.cjs test:release
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
         with:
           name: lni-nodejs-binding-linux-x64-gnu
           path: bindings/lni_nodejs/artifacts
       - name: Collect the Ubuntu x64 native binary with napi-rs
-        run: node .yarn/releases/yarn-4.6.0.cjs artifacts --dir artifacts
+        run: node .yarn/releases/yarn-4.18.1.cjs artifacts --output-dir artifacts
       - name: Pack root and platform tarballs
         run: node scripts/pack-platforms.cjs ./dist
       - name: Test the final Linux tarballs
@@ -117,7 +117,7 @@ jobs:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
-          node-version: '22'
+          node-version: '22.23.4'
           registry-url: 'https://registry.npmjs.org'
       # Trusted publishing needs npm 11.5.1 or later; Node 22 ships npm 10.
       - name: Install npm with trusted publishing support

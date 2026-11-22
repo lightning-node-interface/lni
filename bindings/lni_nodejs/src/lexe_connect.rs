@@ -133,7 +133,7 @@ pub struct LexeConnectSession {
 
 #[napi]
 impl LexeConnectSession {
-  #[napi(constructor)]
+  #[napi(constructor, async_runtime)]
   pub fn new(options: LexeConnectOptions) -> napi::Result<Self> {
     let options = options.try_into()?;
     let inner = CoreLexeConnectSession::new(options).map_err(connect_error)?;
@@ -142,7 +142,7 @@ impl LexeConnectSession {
 
   /// Restores one expiring request. The caller must encrypt the seed and
   /// enforce single-use across all restored instances in durable storage.
-  #[napi(factory)]
+  #[napi(factory, async_runtime)]
   pub fn restore(
     options: LexeConnectOptions,
     seed: Buffer,
@@ -158,19 +158,19 @@ impl LexeConnectSession {
   }
 
   /// Sensitive URL for a link or QR code; do not log it.
-  #[napi]
+  #[napi(async_runtime)]
   pub fn connection_string(&self) -> napi::Result<String> {
     self.inner.connection_string().map_err(connect_error)
   }
 
-  #[napi]
+  #[napi(async_runtime)]
   pub fn accept_redirect(&self, url: String) -> napi::Result<LexeConnectResponse> {
     let response = self.inner.accept_redirect(url).map_err(connect_error)?;
     response.try_into()
   }
 
   /// Accept raw encrypted POST or mailbox bytes, not base64 text.
-  #[napi]
+  #[napi(async_runtime)]
   pub fn accept_body(&self, body: Buffer) -> napi::Result<LexeConnectResponse> {
     let response = self
       .inner
@@ -191,7 +191,7 @@ impl LexeConnectSession {
       .transpose()
   }
 
-  #[napi]
+  #[napi(async_runtime)]
   pub fn cancel(&self) -> napi::Result<()> {
     self.inner.cancel().map_err(connect_error)
   }

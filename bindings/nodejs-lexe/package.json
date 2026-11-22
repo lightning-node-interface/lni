@@ -4,25 +4,22 @@
   "main": "index.js",
   "types": "index.d.ts",
   "napi": {
-    "name": "lni_lexe",
-    "triples": {
-      "defaults": false,
-      "additional": [
-        "x86_64-unknown-linux-gnu",
-        "aarch64-apple-darwin",
-        "x86_64-apple-darwin",
-        "x86_64-pc-windows-msvc"
-      ]
-    }
+    "binaryName": "lni_lexe",
+    "targets": [
+      "x86_64-unknown-linux-gnu",
+      "aarch64-apple-darwin",
+      "x86_64-apple-darwin",
+      "x86_64-pc-windows-msvc"
+    ]
   },
   "license": "MPL-2.0",
   "devDependencies": {
-    "@napi-rs/cli": "2.18.4",
-    "@types/node": "24.13.1",
-    "typescript": "5.9.3"
+    "@napi-rs/cli": "3.10.9",
+    "@types/node": "26.6.6",
+    "typescript": "7.0.2"
   },
   "engines": {
-    "node": ">=10.16"
+    "node": ">=22.13.0"
   },
   "scripts": {
     "build": "node scripts/run.cjs build-package --profile lexe-nodejs-release",
@@ -39,9 +36,9 @@
     "test:install": "node scripts/run.cjs test-install",
     "test:release": "node scripts/run.cjs check-release.test",
     "prepublishOnly": "node scripts/run.cjs check-package",
-    "version:platforms": "napi create-npm-dir -t ."
+    "version:platforms": "napi create-npm-dirs"
   },
-  "packageManager": "yarn@4.6.0",
+  "packageManager": "yarn@4.18.1",
   "exports": {
     ".": {
       "types": "./index.d.ts",

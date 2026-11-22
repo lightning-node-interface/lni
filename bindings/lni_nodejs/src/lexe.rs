@@ -1,14 +1,38 @@
 use lni::lexe::{LexeConfig, LexeNode as CoreLexeNode};
-use napi::threadsafe_function::{
-  ErrorStrategy, ThreadSafeCallContext, ThreadsafeFunction, ThreadsafeFunctionCallMode,
-};
-use napi::JsFunction;
+use napi::bindgen_prelude::Function;
+use napi::threadsafe_function::{ThreadsafeFunction, ThreadsafeFunctionCallMode};
 use napi_derive::napi;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use tokio::task::JoinHandle;
 
+/// Serialized event JSON in, nothing back; errors are not passed to JS.
+type EventCallback = ThreadsafeFunction<String, (), String, napi::Status, false>;
+type EventFunction<'a> = Function<'a, String, ()>;
+
+// Sync exports below use `async_runtime`: napi 2 entered the Tokio runtime for
+// every sync call, and the Lexe SDK spawns tasks; napi 3 only does so on request.
+
+/// Napi 3 removed the owned clone used here before, and its `abort` consumes the
+/// function. The monitor and its task share one handle, so abort it in place:
+/// later calls report `Closing`, and dropping the last reference skips release.
+fn abort_callback(callback: &EventCallback) {
+  let handle = &callback.handle;
+  handle.with_write_aborted(|mut aborted| {
+    if !*aborted {
+      // SAFETY: the raw handle is live until the flag is set; release once.
+      let _ = unsafe {
+        napi::sys::napi_release_threadsafe_function(
+          handle.get_raw(),
+          napi::sys::ThreadsafeFunctionReleaseMode::abort,
+        )
+      };
+      *aborted = true;
+    }
+  });
+}
+
 struct InvoiceEventCallback {
-  callback: ThreadsafeFunction<String, ErrorStrategy::Fatal>,
+  callback: Arc<EventCallback>,
 }
 
 impl InvoiceEventCallback {
@@ -40,14 +64,14 @@ impl lni::OnInvoiceEventCallback for InvoiceEventCallback {
 struct Monitor {
   id: u32,
   task: JoinHandle<()>,
-  callback: ThreadsafeFunction<String, ErrorStrategy::Fatal>,
+  callback: Arc<EventCallback>,
 }
 
 impl Monitor {
   fn stop(self) {
     self.task.abort();
     // Abort rather than release, so Node drops events queued before close.
-    let _ = self.callback.abort();
+    abort_callback(&self.callback);
   }
 }
 
@@ -119,7 +143,7 @@ impl LexeNode {
 
 #[napi]
 impl LexeNode {
-  #[napi(constructor)]
+  #[napi(constructor, async_runtime)]
   pub fn new(
     client_credentials: String,
     network: Option<String>,
@@ -157,7 +181,7 @@ impl LexeNode {
 
   /// Releases the wallet and stops invoice monitors without further callbacks.
   /// Later calls reject; calls already in progress may still settle. Idempotent.
-  #[napi]
+  #[napi(async_runtime)]
   pub fn close(&self) -> napi::Result<()> {
     let monitors = {
       let mut state = lock(&self.state);
@@ -397,11 +421,11 @@ impl LexeNode {
   /// serialized event data, which the JavaScript entrypoint converts to LNI shape.
   /// Returns the monitor's id for `stopInvoiceEvents()`. `close()` stops every
   /// monitor; no callback is delivered after either returns.
-  #[napi]
+  #[napi(async_runtime)]
   pub fn on_invoice_events_raw(
     &self,
     params: lni::OnInvoiceEventParams,
-    callback: JsFunction,
+    callback: Function<'_, String, ()>,
   ) -> napi::Result<u32> {
     if !self.persistent {
       return Err(coded(
@@ -417,7 +441,7 @@ impl LexeNode {
 
   /// Stops one monitor without further callbacks. Unknown or finished ids are
   /// ignored, so this is idempotent.
-  #[napi]
+  #[napi(async_runtime)]
   pub fn stop_invoice_events(&self, monitor_id: u32) {
     let monitor = {
       let mut state = lock(&self.state);
@@ -436,7 +460,7 @@ impl LexeNode {
 impl LexeNode {
   /// Registers under the state lock, so `close()` either stops this monitor
   /// or this call observes the closed node.
-  fn spawn_monitor<F, Fut>(&self, callback: JsFunction, run: F) -> napi::Result<u32>
+  fn spawn_monitor<F, Fut>(&self, callback: EventFunction<'_>, run: F) -> napi::Result<u32>
   where
     F: FnOnce(Arc<dyn lni::OnInvoiceEventCallback>) -> Fut + Send + 'static,
     Fut: std::future::Future<Output = ()> + Send + 'static,
@@ -445,10 +469,12 @@ impl LexeNode {
     if state.closed {
       return Err(closed());
     }
-    let callback: ThreadsafeFunction<String, ErrorStrategy::Fatal> = callback
-      .create_threadsafe_function(0, |ctx: ThreadSafeCallContext<String>| {
-        Ok(vec![ctx.env.create_string(&ctx.value)?])
-      })?;
+    let callback: Arc<EventCallback> = Arc::new(
+      callback
+        .build_threadsafe_function::<String>()
+        .callee_handled::<false>()
+        .build()?,
+    );
     let id = state.next_monitor_id;
     state.next_monitor_id = state.next_monitor_id.wrapping_add(1);
     let registration = MonitorRegistration {
@@ -459,7 +485,9 @@ impl LexeNode {
       callback: callback.clone(),
     });
     // The task cannot deregister before it is recorded: that needs this lock.
-    let task = tokio::spawn(async move {
+    // Napi 3 does not enter the Tokio runtime for sync methods, so `tokio::spawn`
+    // would panic here (and unwinding would drop the registration under this lock).
+    let task = napi::bindgen_prelude::spawn(async move {
       let _registration = registration;
       run(events).await;
     });
@@ -496,7 +524,7 @@ mod monitor_test {
 
   #[napi]
   impl LexeNode {
-    #[napi(factory)]
+    #[napi(factory, async_runtime)]
     pub fn monitor_test_instance() -> Self {
       Self {
         state: Arc::new(Mutex::new(State::default())),
@@ -505,12 +533,12 @@ mod monitor_test {
     }
 
     /// Emits `pending` every `interval_ms`, then `success` after `count` events.
-    #[napi]
+    #[napi(async_runtime)]
     pub fn start_test_monitor(
       &self,
       interval_ms: u32,
       count: u32,
-      callback: JsFunction,
+      callback: Function<'_, String, ()>,
     ) -> napi::Result<u32> {
       // Captured at registration, like the wallet clone in onInvoiceEventsRaw.
       let resource = Resource::new();
@@ -524,12 +552,12 @@ mod monitor_test {
       })
     }
 
-    #[napi]
+    #[napi(async_runtime)]
     pub fn active_monitor_count(&self) -> u32 {
       lock(&self.state).monitors.len() as u32
     }
 
-    #[napi]
+    #[napi(async_runtime)]
     pub fn live_test_resources() -> u32 {
       LIVE_RESOURCES.load(Ordering::SeqCst)
     }

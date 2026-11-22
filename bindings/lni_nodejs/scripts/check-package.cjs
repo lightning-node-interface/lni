@@ -7,7 +7,7 @@
 const { spawnSync } = require('child_process')
 const { mkdtempSync, readFileSync, readdirSync, rmSync } = require('fs')
 const { tmpdir } = require('os')
-const { join, resolve } = require('path')
+const { dirname, join, resolve } = require('path')
 
 const { root } = require('./package-context.cjs')
 const failures = []
@@ -15,7 +15,9 @@ const failures = []
 function checkHelpersAreCurrent() {
   let tsc
   try {
-    tsc = require.resolve('typescript/bin/tsc', { paths: [root] })
+    // TypeScript 7 no longer exports bin/tsc; resolve it through the manifest.
+    const manifest = require.resolve('typescript/package.json', { paths: [root] })
+    tsc = join(dirname(manifest), require(manifest).bin.tsc)
   } catch (_) {
     console.log('TypeScript is not installed; using the committed helper output.')
     return
@@ -100,8 +102,8 @@ const platforms = readdirSync(join(root, 'npm')).sort()
 const optional = pkg.optionalDependencies
 if (
   !optional ||
-  platforms.length !== pkg.napi.triples.additional.length ||
-  pkg.napi.triples.defaults !== false
+  !Array.isArray(pkg.napi.targets) ||
+  platforms.length !== pkg.napi.targets.length
 ) {
   failures.push('platform directories must match the explicit napi target list')
 }
@@ -118,7 +120,7 @@ for (const platform of platforms) {
   ) {
     failures.push(`${platform}: package name and exact version must match the parent`)
   }
-  if (platformPkg.main !== `${pkg.napi.name}.${platform}.node`) {
+  if (platformPkg.main !== `${pkg.napi.binaryName}.${platform}.node`) {
     failures.push(`${platform}: incorrect binary name`)
   }
 }

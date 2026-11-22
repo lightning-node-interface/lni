@@ -4,27 +4,25 @@
   "main": "index.js",
   "types": "index.d.ts",
   "napi": {
-    "name": "lni_js",
-    "triples": {
-      "defaults": false,
-      "additional": [
-        "x86_64-unknown-linux-gnu"
-      ]
-    }
+    "binaryName": "lni_js",
+    "targets": [
+      "x86_64-unknown-linux-gnu"
+    ]
   },
   "license": "MIT",
   "devDependencies": {
-    "@napi-rs/cli": "2.18.4",
-    "@types/node": "24.13.1",
-    "ava": "^6.4.1",
-    "dotenv": "^16.4.7",
-    "typescript": "5.9.3"
+    "@napi-rs/cli": "3.10.9",
+    "@scure/bip39": "^2.4.0",
+    "@types/node": "26.6.6",
+    "ava": "^8.3.0",
+    "dotenv": "^18.0.9",
+    "typescript": "7.0.2"
   },
   "ava": {
     "timeout": "3m"
   },
   "engines": {
-    "node": ">=10.16"
+    "node": ">=22.13.0"
   },
   "scripts": {
     "artifacts": "napi artifacts",
@@ -40,11 +38,11 @@
     "test:install": "node scripts/test-install.cjs",
     "pack:platforms": "node scripts/pack-platforms.cjs",
     "prepublishOnly": "node scripts/check-package.cjs",
-    "version:platforms": "napi create-npm-dir -t .",
+    "version:platforms": "napi create-npm-dirs",
     "check:native-deps": "node scripts/check-native-deps.cjs",
     "test:release": "node --test scripts/check-release.test.cjs"
   },
-  "packageManager": "yarn@4.6.0",
+  "packageManager": "yarn@4.18.1",
   "exports": {
     ".": {
       "types": "./index.d.ts",
@@ -84,5 +82,8 @@
   ],
   "optionalDependencies": {
     "@sunnyln/lni-nodejs-linux-x64-gnu": "0.1.0"
+  },
+  "resolutions": {
+    "glob@npm:^13.0.0": "npm:14.0.3"
   }
 }

@@ -16,7 +16,7 @@ use lexe_connect::{
     response::{CredentialResponse, CredentialResult},
 };
 
-use rand::SeedableRng;
+use rand_chacha::rand_core::SeedableRng;
 
 use crate::ApiError;
 
@@ -133,7 +133,7 @@ fn transport() -> ApiError {
 impl LexeConnectSession {
     fn build(
         options: LexeConnectOptions,
-        rng: &mut (impl rand::RngCore + rand::CryptoRng),
+        rng: &mut impl lexe_crypto::rng::Crng,
     ) -> Result<Self, ApiError> {
         let ttl = options.request_ttl_secs.unwrap_or(MAX_REQUEST_TTL_SECS);
         if ttl == 0 || ttl > MAX_REQUEST_TTL_SECS {
@@ -192,8 +192,7 @@ impl LexeConnectSession {
         };
         let request = PendingRequest::new(rng, params)
             .map_err(|_| invalid("Invalid LexeConnect request options"))?;
-        let http = reqwest::Client::builder()
-            .redirect(reqwest::redirect::Policy::none())
+        let http = crate::http_client_builder()
             .timeout(Duration::from_secs(15))
             .build()
             .map_err(|_| transport())?;
@@ -253,7 +252,7 @@ impl LexeConnectSession {
 impl LexeConnectSession {
     #[cfg_attr(feature = "uniffi", uniffi::constructor)]
     pub fn new(options: LexeConnectOptions) -> Result<Self, ApiError> {
-        Self::build(options, &mut rand::rngs::OsRng)
+        Self::build(options, &mut lexe_crypto::rng::SysRng::new())
     }
 
     /// Reconstructs one request from a secret seed and an absolute deadline.
@@ -279,7 +278,9 @@ impl LexeConnectSession {
                 *remaining > 0 && *remaining <= u128::from(MAX_REQUEST_TTL_SECS) * 1000
             })
             .ok_or_else(|| invalid("LexeConnect request expired or deadline is too far ahead"))?;
-        let mut session = Self::build(options, &mut rand::rngs::StdRng::from_seed(seed))?;
+        // ChaCha12 is what rand 0.8's StdRng used, so seeds stored by earlier
+        // releases reconstruct the same request.
+        let mut session = Self::build(options, &mut rand_chacha::ChaCha12Rng::from_seed(seed))?;
         session.deadline = Instant::now() + Duration::from_millis(remaining as u64);
         Ok(session)
     }
@@ -439,7 +440,7 @@ mod tests {
 
     fn delivered_body(session: &LexeConnectSession, outcome: Outcome) -> Vec<u8> {
         match request(session)
-            .respond(&mut rand::rngs::OsRng, outcome)
+            .respond(&mut lexe_crypto::rng::SysRng::new(), outcome)
             .unwrap()
         {
             DeliveryAction::Http(http) => {
@@ -513,7 +514,7 @@ mod tests {
             })
             .unwrap();
             let DeliveryAction::Redirect(url) = request(&session)
-                .respond(&mut rand::rngs::OsRng, approval())
+                .respond(&mut lexe_crypto::rng::SysRng::new(), approval())
                 .unwrap()
             else {
                 panic!("expected redirect")
@@ -604,11 +605,11 @@ mod tests {
                     }
                 }
             }
-            let body = altered.seal(&mut rand::rngs::OsRng, &request).unwrap().0;
+            let body = altered.seal(&mut lexe_crypto::rng::SysRng::new(), &request).unwrap().0;
             assert!(session.accept_body(body).is_err());
         }
         assert!(session
-            .accept_body(response.seal(&mut rand::rngs::OsRng, &request).unwrap().0)
+            .accept_body(response.seal(&mut lexe_crypto::rng::SysRng::new(), &request).unwrap().0)
             .is_ok());
     }
 
@@ -714,7 +715,7 @@ mod tests {
         .unwrap();
         assert!(session.poll_mailbox().await.unwrap().is_none());
         let DeliveryAction::Http(delivery) = request(&session)
-            .respond(&mut rand::rngs::OsRng, Outcome::Rejected)
+            .respond(&mut lexe_crypto::rng::SysRng::new(), Outcome::Rejected)
             .unwrap()
         else {
             panic!("expected mailbox delivery")

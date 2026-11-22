@@ -62,18 +62,18 @@ jobs:
       # actions/setup-node@v4
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
-          node-version: '22'
+          node-version: '22.23.4'
       # dtolnay/rust-toolchain@stable
       - uses: dtolnay/rust-toolchain@4be9e76fd7c4901c61fb841f559994984270fce7
         with:
-          toolchain: stable
+          toolchain: 1.96.1
           targets: ${{ matrix.target }}
       - name: Install pinned JavaScript tools
-        run: node ../lni_nodejs/.yarn/releases/yarn-4.6.0.cjs install --immutable --mode=skip-build
+        run: node ../lni_nodejs/.yarn/releases/yarn-4.18.1.cjs install --immutable --mode=skip-build
       - name: Check native dependency policy
         run: node scripts/run.cjs check-native-deps
       - name: Build release addon and regenerate bindings
-        run: node ../lni_nodejs/.yarn/releases/yarn-4.6.0.cjs build --target ${{ matrix.target }}
+        run: node ../lni_nodejs/.yarn/releases/yarn-4.18.1.cjs build --target ${{ matrix.target }}
       - name: Check committed generated bindings and shared runtime copies
         working-directory: ${{ github.workspace }}
         run: |
@@ -81,8 +81,8 @@ jobs:
           git --no-pager -c safe.directory="$GITHUB_WORKSPACE" diff --exit-code -- bindings/nodejs-lexe/native.js bindings/nodejs-lexe/generated/ bindings/nodejs-lexe/index.js bindings/nodejs-lexe/index.d.ts bindings/nodejs-lexe/lexe-connect.js bindings/nodejs-lexe/lexe-connect.d.ts bindings/nodejs-lexe/lexe-events.js bindings/nodejs-lexe/lexe-errors.js bindings/nodejs-lexe/helpers/ bindings/nodejs-lexe/lexe/ bindings/nodejs-lexe/LEXE.md
       - name: Check helper types and offline Lexe tests
         run: |
-          node ../lni_nodejs/.yarn/releases/yarn-4.6.0.cjs typecheck
-          node ../lni_nodejs/.yarn/releases/yarn-4.6.0.cjs test
+          node ../lni_nodejs/.yarn/releases/yarn-4.18.1.cjs typecheck
+          node ../lni_nodejs/.yarn/releases/yarn-4.18.1.cjs test
       - name: Pack and test an isolated consumer install
         run: node scripts/run.cjs test-install
       # actions/upload-artifact@v4
@@ -102,17 +102,17 @@ jobs:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
-          node-version: '22'
+          node-version: '22.23.4'
       - name: Install pinned packaging tools
-        run: node ../lni_nodejs/.yarn/releases/yarn-4.6.0.cjs install --immutable --mode=skip-build
+        run: node ../lni_nodejs/.yarn/releases/yarn-4.18.1.cjs install --immutable --mode=skip-build
       - name: Test release validation gates
-        run: node ../lni_nodejs/.yarn/releases/yarn-4.6.0.cjs test:release
+        run: node ../lni_nodejs/.yarn/releases/yarn-4.18.1.cjs test:release
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
         with:
           pattern: lni-lexe-nodejs-binding-*
           path: bindings/nodejs-lexe/artifacts
       - name: Collect all four native binaries with napi-rs
-        run: node ../lni_nodejs/.yarn/releases/yarn-4.6.0.cjs artifacts --dir artifacts
+        run: node ../lni_nodejs/.yarn/releases/yarn-4.18.1.cjs artifacts --output-dir artifacts
       - name: Pack root and platform tarballs
         run: node scripts/run.cjs pack-platforms ./dist
       - name: Test the final Linux tarballs
@@ -141,7 +141,7 @@ jobs:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
-          node-version: '22'
+          node-version: '22.23.4'
           registry-url: 'https://registry.npmjs.org'
       # Trusted publishing needs npm 11.5.1 or later; Node 22 ships npm 10.
       - name: Install npm with trusted publishing support

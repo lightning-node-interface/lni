@@ -13,7 +13,7 @@ const {
   writeFileSync,
 } = require('node:fs')
 const { tmpdir } = require('node:os')
-const { join, resolve } = require('node:path')
+const { dirname, join, resolve } = require('node:path')
 
 const { root, pkg } = require('./package-context.cjs')
 const platform = (() => {
@@ -179,11 +179,16 @@ try {
     void [address, LexeConnect, withLexeNode]
   `
   )
-  const tsc = require.resolve('typescript/bin/tsc', { paths: [root] })
+  // TypeScript 7 no longer exports bin/tsc; resolve it through the manifest.
+  const typescriptManifest = require.resolve('typescript/package.json', { paths: [root] })
+  const tsc = join(dirname(typescriptManifest), require(typescriptManifest).bin.tsc)
   run(process.execPath, [
     tsc,
     '--noEmit',
     '--strict',
+    // TypeScript 6+ no longer loads @types packages implicitly.
+    '--types',
+    'node',
     '--module',
     'Node16',
     '--moduleResolution',
