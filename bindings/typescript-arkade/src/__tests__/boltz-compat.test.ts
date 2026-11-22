@@ -40,20 +40,43 @@ describe('Boltz compatibility with the current Arkade SDK', () => {
     expect(isRecoverable(coin())).toBe(false);
   });
 
-  it('preserves the current mainnet checkpoint validation', () => {
+  it('requires a one-day checkpoint exit delay on mainnet', () => {
     const policy = resolveCheckpointExitDelayPolicy(networks.bitcoin, {
       advertisedForfeitPubkey: publicKey,
     });
-    expect(assertValidServerUnrollScript(checkpoint('seconds', 1024n), policy).params.timelock)
-      .toEqual({ type: 'seconds', value: 1024n });
-    expect(() => assertValidServerUnrollScript(checkpoint('blocks', 10n), policy)).toThrow();
+    expect(assertValidServerUnrollScript(checkpoint('seconds', 86_528n), policy).params.timelock)
+      .toEqual({ type: 'seconds', value: 86_528n });
+    expect(() => assertValidServerUnrollScript(checkpoint('seconds', 86_016n), policy))
+      .toThrow(/below the 86400s floor/);
+    expect(() => assertValidServerUnrollScript(checkpoint('seconds', 1024n), policy))
+      .toThrow(/below the 86400s floor/);
+    expect(() => assertValidServerUnrollScript(checkpoint('blocks', 144n), policy)).toThrow();
+  });
+
+  it.each([
+    { name: 'signet', network: networks.signet, accepted: 86_016n, rejected: 85_504n },
+    { name: 'mutinynet', network: networks.mutinynet, accepted: 4_096n, rejected: 3_584n },
+    { name: 'regtest', network: networks.regtest, accepted: 1_536n, rejected: 1_024n },
+  ])('applies the $name checkpoint exit delay floor', ({ network, accepted, rejected }) => {
+    const policy = resolveCheckpointExitDelayPolicy(network);
+    expect(() => assertValidServerUnrollScript(checkpoint('seconds', accepted), policy))
+      .not.toThrow();
+    expect(() => assertValidServerUnrollScript(checkpoint('seconds', rejected), policy))
+      .toThrow(/floor/);
+  });
+
+  it('measures regtest block timelocks against the floor', () => {
+    const policy = resolveCheckpointExitDelayPolicy(networks.regtest);
+    expect(() => assertValidServerUnrollScript(checkpoint('blocks', 2n), policy)).not.toThrow();
+    expect(() => assertValidServerUnrollScript(checkpoint('blocks', 1n), policy))
+      .toThrow(/floor/);
   });
 
   it('rejects a checkpoint that commits to a different forfeit key', () => {
     const policy = resolveCheckpointExitDelayPolicy(networks.bitcoin, {
       advertisedForfeitPubkey: new Uint8Array(32).fill(1),
     });
-    expect(() => assertValidServerUnrollScript(checkpoint('seconds', 1024n), policy))
+    expect(() => assertValidServerUnrollScript(checkpoint('seconds', 86_528n), policy))
       .toThrow(/forfeitPubkey/);
   });
 });
