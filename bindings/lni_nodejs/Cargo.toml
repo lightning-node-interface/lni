@@ -2,7 +2,7 @@
 name = "lni_napi_rs"
 edition = "2021"
 version = "0.26.1"
-license = "MPL-2.0"
+license = "MIT"
 publish = false
 
 [lib]
@@ -31,5 +31,7 @@ napi-build = "2.6.0"
 
 [features]
 napi_rs = []
+# Offline invoice-monitor lifecycle hooks for tests; never enable in releases.
+lexe_monitor_test = []
 default = ["napi_rs"]
 

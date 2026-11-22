@@ -165,6 +165,11 @@ extern "C" {
         RustBuffer config, 
         RustCallStatus *uniffi_out_err
     );
+    /*handle*/ uint64_t uniffi_react_native_lexe_fn_method_lexenode_check_address(
+        /*handle*/ uint64_t ptr, 
+        RustBuffer address, 
+        RustBuffer synced_block_height
+    );
     /*handle*/ uint64_t uniffi_react_native_lexe_fn_method_lexenode_create_invoice(
         /*handle*/ uint64_t ptr, 
         RustBuffer params
@@ -184,6 +189,9 @@ extern "C" {
     /*handle*/ uint64_t uniffi_react_native_lexe_fn_method_lexenode_get_client_info(
         /*handle*/ uint64_t ptr
     );
+    /*handle*/ uint64_t uniffi_react_native_lexe_fn_method_lexenode_get_exclusive_address(
+        /*handle*/ uint64_t ptr
+    );
     /*handle*/ uint64_t uniffi_react_native_lexe_fn_method_lexenode_get_human_bitcoin_address(
         /*handle*/ uint64_t ptr
     );
@@ -195,6 +203,9 @@ extern "C" {
         RustBuffer search
     );
     /*handle*/ uint64_t uniffi_react_native_lexe_fn_method_lexenode_get_permissions(
+        /*handle*/ uint64_t ptr
+    );
+    /*handle*/ uint64_t uniffi_react_native_lexe_fn_method_lexenode_get_receiving_capabilities(
         /*handle*/ uint64_t ptr
     );
     /*handle*/ uint64_t uniffi_react_native_lexe_fn_method_lexenode_list_offers(
@@ -489,6 +500,8 @@ extern "C" {
         /*handle*/ uint64_t handle, 
         RustCallStatus *uniffi_out_err
     );
+    uint16_t uniffi_react_native_lexe_checksum_method_lexenode_check_address(
+    );
     uint16_t uniffi_react_native_lexe_checksum_method_lexenode_create_invoice(
     );
     uint16_t uniffi_react_native_lexe_checksum_method_lexenode_create_offer(
@@ -499,6 +512,8 @@ extern "C" {
     );
     uint16_t uniffi_react_native_lexe_checksum_method_lexenode_get_client_info(
     );
+    uint16_t uniffi_react_native_lexe_checksum_method_lexenode_get_exclusive_address(
+    );
     uint16_t uniffi_react_native_lexe_checksum_method_lexenode_get_human_bitcoin_address(
     );
     uint16_t uniffi_react_native_lexe_checksum_method_lexenode_get_info(
@@ -506,6 +521,8 @@ extern "C" {
     uint16_t uniffi_react_native_lexe_checksum_method_lexenode_get_offer(
     );
     uint16_t uniffi_react_native_lexe_checksum_method_lexenode_get_permissions(
+    );
+    uint16_t uniffi_react_native_lexe_checksum_method_lexenode_get_receiving_capabilities(
     );
     uint16_t uniffi_react_native_lexe_checksum_method_lexenode_list_offers(
     );
@@ -2743,6 +2760,14 @@ NativeReactNativeLexe::NativeReactNativeLexe(
             return this->cpp_uniffi_react_native_lexe_fn_constructor_lexenode_new(rt, thisVal, args, count);
         }
     );
+    props["ubrn_uniffi_react_native_lexe_fn_method_lexenode_check_address"] = jsi::Function::createFromHostFunction(
+        rt,
+        jsi::PropNameID::forAscii(rt, "ubrn_uniffi_react_native_lexe_fn_method_lexenode_check_address"),
+        3,
+        [this](jsi::Runtime &rt, const jsi::Value &thisVal, const jsi::Value *args, size_t count) -> jsi::Value {
+            return this->cpp_uniffi_react_native_lexe_fn_method_lexenode_check_address(rt, thisVal, args, count);
+        }
+    );
     props["ubrn_uniffi_react_native_lexe_fn_method_lexenode_create_invoice"] = jsi::Function::createFromHostFunction(
         rt,
         jsi::PropNameID::forAscii(rt, "ubrn_uniffi_react_native_lexe_fn_method_lexenode_create_invoice"),
@@ -2783,6 +2808,14 @@ NativeReactNativeLexe::NativeReactNativeLexe(
             return this->cpp_uniffi_react_native_lexe_fn_method_lexenode_get_client_info(rt, thisVal, args, count);
         }
     );
+    props["ubrn_uniffi_react_native_lexe_fn_method_lexenode_get_exclusive_address"] = jsi::Function::createFromHostFunction(
+        rt,
+        jsi::PropNameID::forAscii(rt, "ubrn_uniffi_react_native_lexe_fn_method_lexenode_get_exclusive_address"),
+        1,
+        [this](jsi::Runtime &rt, const jsi::Value &thisVal, const jsi::Value *args, size_t count) -> jsi::Value {
+            return this->cpp_uniffi_react_native_lexe_fn_method_lexenode_get_exclusive_address(rt, thisVal, args, count);
+        }
+    );
     props["ubrn_uniffi_react_native_lexe_fn_method_lexenode_get_human_bitcoin_address"] = jsi::Function::createFromHostFunction(
         rt,
         jsi::PropNameID::forAscii(rt, "ubrn_uniffi_react_native_lexe_fn_method_lexenode_get_human_bitcoin_address"),
@@ -2813,6 +2846,14 @@ NativeReactNativeLexe::NativeReactNativeLexe(
         1,
         [this](jsi::Runtime &rt, const jsi::Value &thisVal, const jsi::Value *args, size_t count) -> jsi::Value {
             return this->cpp_uniffi_react_native_lexe_fn_method_lexenode_get_permissions(rt, thisVal, args, count);
+        }
+    );
+    props["ubrn_uniffi_react_native_lexe_fn_method_lexenode_get_receiving_capabilities"] = jsi::Function::createFromHostFunction(
+        rt,
+        jsi::PropNameID::forAscii(rt, "ubrn_uniffi_react_native_lexe_fn_method_lexenode_get_receiving_capabilities"),
+        1,
+        [this](jsi::Runtime &rt, const jsi::Value &thisVal, const jsi::Value *args, size_t count) -> jsi::Value {
+            return this->cpp_uniffi_react_native_lexe_fn_method_lexenode_get_receiving_capabilities(rt, thisVal, args, count);
         }
     );
     props["ubrn_uniffi_react_native_lexe_fn_method_lexenode_list_offers"] = jsi::Function::createFromHostFunction(
@@ -3375,6 +3416,14 @@ NativeReactNativeLexe::NativeReactNativeLexe(
             return this->cpp_ffi_react_native_lexe_rust_future_complete_void(rt, thisVal, args, count);
         }
     );
+    props["ubrn_uniffi_react_native_lexe_checksum_method_lexenode_check_address"] = jsi::Function::createFromHostFunction(
+        rt,
+        jsi::PropNameID::forAscii(rt, "ubrn_uniffi_react_native_lexe_checksum_method_lexenode_check_address"),
+        0,
+        [this](jsi::Runtime &rt, const jsi::Value &thisVal, const jsi::Value *args, size_t count) -> jsi::Value {
+            return this->cpp_uniffi_react_native_lexe_checksum_method_lexenode_check_address(rt, thisVal, args, count);
+        }
+    );
     props["ubrn_uniffi_react_native_lexe_checksum_method_lexenode_create_invoice"] = jsi::Function::createFromHostFunction(
         rt,
         jsi::PropNameID::forAscii(rt, "ubrn_uniffi_react_native_lexe_checksum_method_lexenode_create_invoice"),
@@ -3415,6 +3464,14 @@ NativeReactNativeLexe::NativeReactNativeLexe(
             return this->cpp_uniffi_react_native_lexe_checksum_method_lexenode_get_client_info(rt, thisVal, args, count);
         }
     );
+    props["ubrn_uniffi_react_native_lexe_checksum_method_lexenode_get_exclusive_address"] = jsi::Function::createFromHostFunction(
+        rt,
+        jsi::PropNameID::forAscii(rt, "ubrn_uniffi_react_native_lexe_checksum_method_lexenode_get_exclusive_address"),
+        0,
+        [this](jsi::Runtime &rt, const jsi::Value &thisVal, const jsi::Value *args, size_t count) -> jsi::Value {
+            return this->cpp_uniffi_react_native_lexe_checksum_method_lexenode_get_exclusive_address(rt, thisVal, args, count);
+        }
+    );
     props["ubrn_uniffi_react_native_lexe_checksum_method_lexenode_get_human_bitcoin_address"] = jsi::Function::createFromHostFunction(
         rt,
         jsi::PropNameID::forAscii(rt, "ubrn_uniffi_react_native_lexe_checksum_method_lexenode_get_human_bitcoin_address"),
@@ -3445,6 +3502,14 @@ NativeReactNativeLexe::NativeReactNativeLexe(
         0,
         [this](jsi::Runtime &rt, const jsi::Value &thisVal, const jsi::Value *args, size_t count) -> jsi::Value {
             return this->cpp_uniffi_react_native_lexe_checksum_method_lexenode_get_permissions(rt, thisVal, args, count);
+        }
+    );
+    props["ubrn_uniffi_react_native_lexe_checksum_method_lexenode_get_receiving_capabilities"] = jsi::Function::createFromHostFunction(
+        rt,
+        jsi::PropNameID::forAscii(rt, "ubrn_uniffi_react_native_lexe_checksum_method_lexenode_get_receiving_capabilities"),
+        0,
+        [this](jsi::Runtime &rt, const jsi::Value &thisVal, const jsi::Value *args, size_t count) -> jsi::Value {
+            return this->cpp_uniffi_react_native_lexe_checksum_method_lexenode_get_receiving_capabilities(rt, thisVal, args, count);
         }
     );
     props["ubrn_uniffi_react_native_lexe_checksum_method_lexenode_list_offers"] = jsi::Function::createFromHostFunction(
@@ -3840,6 +3905,13 @@ jsi::Value NativeReactNativeLexe::cpp_uniffi_react_native_lexe_fn_constructor_le
         
         return uniffi_jsi::Bridging</*handle*/ uint64_t>::toJs(rt, callInvoker, value);
 }
+jsi::Value NativeReactNativeLexe::cpp_uniffi_react_native_lexe_fn_method_lexenode_check_address(jsi::Runtime& rt, const jsi::Value& thisVal, const jsi::Value* args, size_t count) {
+        auto value = uniffi_react_native_lexe_fn_method_lexenode_check_address(uniffi_jsi::Bridging</*handle*/ uint64_t>::fromJs(rt, callInvoker, args[0]), uniffi::react_native_lexe::Bridging<RustBuffer>::fromJs(rt, callInvoker, args[1]), uniffi::react_native_lexe::Bridging<RustBuffer>::fromJs(rt, callInvoker, args[2])
+        );
+
+        
+        return uniffi_jsi::Bridging</*handle*/ uint64_t>::toJs(rt, callInvoker, value);
+}
 jsi::Value NativeReactNativeLexe::cpp_uniffi_react_native_lexe_fn_method_lexenode_create_invoice(jsi::Runtime& rt, const jsi::Value& thisVal, const jsi::Value* args, size_t count) {
         auto value = uniffi_react_native_lexe_fn_method_lexenode_create_invoice(uniffi_jsi::Bridging</*handle*/ uint64_t>::fromJs(rt, callInvoker, args[0]), uniffi::react_native_lexe::Bridging<RustBuffer>::fromJs(rt, callInvoker, args[1])
         );
@@ -3875,6 +3947,13 @@ jsi::Value NativeReactNativeLexe::cpp_uniffi_react_native_lexe_fn_method_lexenod
         
         return uniffi_jsi::Bridging</*handle*/ uint64_t>::toJs(rt, callInvoker, value);
 }
+jsi::Value NativeReactNativeLexe::cpp_uniffi_react_native_lexe_fn_method_lexenode_get_exclusive_address(jsi::Runtime& rt, const jsi::Value& thisVal, const jsi::Value* args, size_t count) {
+        auto value = uniffi_react_native_lexe_fn_method_lexenode_get_exclusive_address(uniffi_jsi::Bridging</*handle*/ uint64_t>::fromJs(rt, callInvoker, args[0])
+        );
+
+        
+        return uniffi_jsi::Bridging</*handle*/ uint64_t>::toJs(rt, callInvoker, value);
+}
 jsi::Value NativeReactNativeLexe::cpp_uniffi_react_native_lexe_fn_method_lexenode_get_human_bitcoin_address(jsi::Runtime& rt, const jsi::Value& thisVal, const jsi::Value* args, size_t count) {
         auto value = uniffi_react_native_lexe_fn_method_lexenode_get_human_bitcoin_address(uniffi_jsi::Bridging</*handle*/ uint64_t>::fromJs(rt, callInvoker, args[0])
         );
@@ -3898,6 +3977,13 @@ jsi::Value NativeReactNativeLexe::cpp_uniffi_react_native_lexe_fn_method_lexenod
 }
 jsi::Value NativeReactNativeLexe::cpp_uniffi_react_native_lexe_fn_method_lexenode_get_permissions(jsi::Runtime& rt, const jsi::Value& thisVal, const jsi::Value* args, size_t count) {
         auto value = uniffi_react_native_lexe_fn_method_lexenode_get_permissions(uniffi_jsi::Bridging</*handle*/ uint64_t>::fromJs(rt, callInvoker, args[0])
+        );
+
+        
+        return uniffi_jsi::Bridging</*handle*/ uint64_t>::toJs(rt, callInvoker, value);
+}
+jsi::Value NativeReactNativeLexe::cpp_uniffi_react_native_lexe_fn_method_lexenode_get_receiving_capabilities(jsi::Runtime& rt, const jsi::Value& thisVal, const jsi::Value* args, size_t count) {
+        auto value = uniffi_react_native_lexe_fn_method_lexenode_get_receiving_capabilities(uniffi_jsi::Bridging</*handle*/ uint64_t>::fromJs(rt, callInvoker, args[0])
         );
 
         
@@ -4475,6 +4561,13 @@ jsi::Value NativeReactNativeLexe::cpp_ffi_react_native_lexe_rust_future_complete
         
         return jsi::Value::undefined();
 }
+jsi::Value NativeReactNativeLexe::cpp_uniffi_react_native_lexe_checksum_method_lexenode_check_address(jsi::Runtime& rt, const jsi::Value& thisVal, const jsi::Value* args, size_t count) {
+        auto value = uniffi_react_native_lexe_checksum_method_lexenode_check_address(
+        );
+
+        
+        return uniffi_jsi::Bridging<uint16_t>::toJs(rt, callInvoker, value);
+}
 jsi::Value NativeReactNativeLexe::cpp_uniffi_react_native_lexe_checksum_method_lexenode_create_invoice(jsi::Runtime& rt, const jsi::Value& thisVal, const jsi::Value* args, size_t count) {
         auto value = uniffi_react_native_lexe_checksum_method_lexenode_create_invoice(
         );
@@ -4510,6 +4603,13 @@ jsi::Value NativeReactNativeLexe::cpp_uniffi_react_native_lexe_checksum_method_l
         
         return uniffi_jsi::Bridging<uint16_t>::toJs(rt, callInvoker, value);
 }
+jsi::Value NativeReactNativeLexe::cpp_uniffi_react_native_lexe_checksum_method_lexenode_get_exclusive_address(jsi::Runtime& rt, const jsi::Value& thisVal, const jsi::Value* args, size_t count) {
+        auto value = uniffi_react_native_lexe_checksum_method_lexenode_get_exclusive_address(
+        );
+
+        
+        return uniffi_jsi::Bridging<uint16_t>::toJs(rt, callInvoker, value);
+}
 jsi::Value NativeReactNativeLexe::cpp_uniffi_react_native_lexe_checksum_method_lexenode_get_human_bitcoin_address(jsi::Runtime& rt, const jsi::Value& thisVal, const jsi::Value* args, size_t count) {
         auto value = uniffi_react_native_lexe_checksum_method_lexenode_get_human_bitcoin_address(
         );
@@ -4533,6 +4633,13 @@ jsi::Value NativeReactNativeLexe::cpp_uniffi_react_native_lexe_checksum_method_l
 }
 jsi::Value NativeReactNativeLexe::cpp_uniffi_react_native_lexe_checksum_method_lexenode_get_permissions(jsi::Runtime& rt, const jsi::Value& thisVal, const jsi::Value* args, size_t count) {
         auto value = uniffi_react_native_lexe_checksum_method_lexenode_get_permissions(
+        );
+
+        
+        return uniffi_jsi::Bridging<uint16_t>::toJs(rt, callInvoker, value);
+}
+jsi::Value NativeReactNativeLexe::cpp_uniffi_react_native_lexe_checksum_method_lexenode_get_receiving_capabilities(jsi::Runtime& rt, const jsi::Value& thisVal, const jsi::Value* args, size_t count) {
+        auto value = uniffi_react_native_lexe_checksum_method_lexenode_get_receiving_capabilities(
         );
 
         
