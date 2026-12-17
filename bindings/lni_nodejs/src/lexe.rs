@@ -75,18 +75,33 @@ fn closed() -> napi::Error {
 }
 
 /// Input errors keep the core's message so callers can tell a request to fix
-/// from a failure to retry; Lexe Lightning payments that timed out report
-/// their unknown outcome. Everything else uses `fallback`, because upstream SDK
-/// errors may carry sensitive detail.
+/// from a failure to retry; Lexe Lightning payments that may have been sent
+/// report their unknown outcome. Everything else uses `fallback`, because
+/// upstream SDK errors may carry sensitive detail.
 fn lexe_error(fallback: &'static str) -> impl FnOnce(lni::ApiError) -> napi::Error {
   move |error| match error {
     lni::ApiError::InvalidInput(message) => coded("LEXE_INVALID_INPUT", &message),
-    lni::ApiError::Nwc { code, .. } if code == "PAYMENT_INDETERMINATE" => coded(
-      "LEXE_PAYMENT_INDETERMINATE",
-      "Lexe payment outcome is unknown; call lookupInvoice with the payment hash before retrying",
-    ),
+    lni::ApiError::Nwc { code, message } if code == "PAYMENT_INDETERMINATE" => {
+      let lookup = match payment_id_to_look_up(&message) {
+        Some(id) => format!("call lookupInvoice with search \"{id}\""),
+        None => "call lookupInvoice with the payment hash".to_owned(),
+      };
+      coded(
+        "LEXE_PAYMENT_INDETERMINATE",
+        &format!("Lexe payment outcome is unknown; {lookup} before retrying"),
+      )
+    }
     _ => coded("LEXE_REQUEST_FAILED", fallback),
   }
+}
+
+/// The Lexe payment id an unknown-outcome error names (`fs_…` for an offer),
+/// which `lookupInvoice` accepts as `search`. Only the id is copied: the rest
+/// of the core's message may carry upstream detail.
+fn payment_id_to_look_up(message: &str) -> Option<&str> {
+  let (_, rest) = message.split_once("with search \"")?;
+  let (id, _) = rest.split_once('"')?;
+  (!id.is_empty() && id.chars().all(|c| c.is_ascii_alphanumeric() || c == '_')).then_some(id)
 }
 
 /// Deregisters a monitor however its task ends, releasing the callback.

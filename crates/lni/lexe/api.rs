@@ -9,7 +9,8 @@ use lexe::{
             PayInvoiceRequest as LexePayInvoiceRequest, PayOfferRequest as LexePayOfferRequest,
         },
         payment::{
-            Order, Payment, PaymentDirection, PaymentFilter, PaymentPreimage, PaymentStatus,
+            ClientPaymentId, Order, Payment, PaymentDirection, PaymentFilter, PaymentId,
+            PaymentPreimage, PaymentStatus,
         },
     },
     wallet::LexeWallet,
@@ -22,7 +23,7 @@ use crate::{
 };
 
 use super::{
-    error::{indeterminate_payment_error, lexe_error, lexe_pay_error},
+    error::{indeterminate_payment_error, lexe_error, lexe_pay_error, PaymentLookup},
     LexeClientInfo, LexeHumanBitcoinAddress,
 };
 
@@ -207,6 +208,11 @@ fn payment_to_transaction(payment: &Payment) -> Result<Transaction, ApiError> {
 }
 
 fn completed_payment_response(payment: Payment) -> Result<PayInvoiceResponse, ApiError> {
+    // Lexe accepted this payment, so anything but a failure it reports must
+    // not read as a failure: the caller would pay again.
+    let payment_id = payment.index.id.to_string();
+    let unknown =
+        |detail: &str| indeterminate_payment_error(detail, PaymentLookup::PaymentId(&payment_id));
     match payment.status {
         PaymentStatus::Failed => {
             return Err(ApiError::Nwc {
@@ -215,9 +221,8 @@ fn completed_payment_response(payment: Payment) -> Result<PayInvoiceResponse, Ap
             });
         }
         PaymentStatus::Pending => {
-            return Err(api_error(
-                "Lexe payment",
-                "payment returned before reaching a terminal state",
+            return Err(unknown(
+                "the payment returned before reaching a terminal state",
             ));
         }
         PaymentStatus::Completed => {}
@@ -226,11 +231,11 @@ fn completed_payment_response(payment: Payment) -> Result<PayInvoiceResponse, Ap
     let payment_hash = payment
         .hash
         .map(|hash| hash.to_string())
-        .ok_or_else(|| api_error("Lexe payment", "completed payment has no payment hash"))?;
+        .ok_or_else(|| unknown("Lexe reports the payment completed without a payment hash"))?;
     let preimage = payment
         .preimage
         .map(|preimage| payment_preimage_to_hex(&preimage))
-        .ok_or_else(|| api_error("Lexe payment", "completed payment has no preimage"))?;
+        .ok_or_else(|| unknown("Lexe reports the payment completed without a preimage"))?;
 
     Ok(PayInvoiceResponse {
         payment_hash,
@@ -288,6 +293,8 @@ fn payment_matches(
             .hash
             .as_ref()
             .is_some_and(|hash| hash.to_string().to_ascii_lowercase().contains(&search))
+        // The payment id that an unknown-outcome error names, such as `fs_…`.
+        || contains(Some(&payment.index.id.to_string()))
 }
 
 async fn matching_payments(
@@ -359,16 +366,25 @@ async fn reconcile_timed_out_invoice_payment(
 ) -> Result<PayInvoiceResponse, ApiError> {
     let payments = matching_payments(wallet, Some(payment_hash), None, None, None, 0, 1)
         .await
-        .map_err(|error| indeterminate_payment_error(format!("reconciliation failed: {error}")))?;
+        .map_err(|error| {
+            indeterminate_payment_error(
+                format!("reconciliation failed: {error}"),
+                PaymentLookup::InvoiceHash,
+            )
+        })?;
 
     let Some(payment) = payments.into_iter().next() else {
         return Err(indeterminate_payment_error(
             "the payment was not found during reconciliation",
+            PaymentLookup::InvoiceHash,
         ));
     };
 
     if payment.status == PaymentStatus::Pending {
-        return Err(indeterminate_payment_error("the payment is still pending"));
+        return Err(indeterminate_payment_error(
+            "the payment is still pending",
+            PaymentLookup::InvoiceHash,
+        ));
     }
 
     completed_payment_response(payment)
@@ -526,6 +542,7 @@ pub async fn pay_invoice(
         lexe_pay_error(
             "Failed to pay Lexe invoice",
             "Failed to pay invoice",
+            PaymentLookup::InvoiceHash,
             &error,
         )
     })?;
@@ -561,6 +578,22 @@ pub async fn create_offer(
     })
 }
 
+/// Lexe sends a payer note of 1 to 200 characters and at most 512 UTF-8 bytes.
+/// An empty note is sent as none; a longer one is rejected here, because the
+/// SDK's own check fails before the request and would read as an unknown
+/// payment outcome.
+fn payer_note_for_lexe(note: Option<String>) -> Result<Option<String>, ApiError> {
+    let Some(note) = note.filter(|note| !note.is_empty()) else {
+        return Ok(None);
+    };
+    if note.chars().count() > 200 || note.len() > 512 {
+        return Err(invalid_input(
+            "payer_note must be at most 200 characters / 512 UTF-8 bytes",
+        ));
+    }
+    Ok(Some(note))
+}
+
 pub async fn pay_offer(
     wallet: &LexeWallet,
     offer: String,
@@ -569,9 +602,13 @@ pub async fn pay_offer(
 ) -> Result<PayInvoiceResponse, ApiError> {
     let offer = LexeOffer::from_str(&offer)
         .map_err(|error| invalid_input(format!("Invalid BOLT 12 offer: {error}")))?;
+    let payer_note = payer_note_for_lexe(payer_note)?;
+    // Our own id, so an unknown outcome names the payment to look up.
+    let client_payment_id = ClientPaymentId::generate();
+    let payment_id = PaymentId::OfferSend(client_payment_id).to_string();
     let payment = wallet
         .pay_offer(LexePayOfferRequest {
-            client_payment_id: None,
+            client_payment_id: Some(client_payment_id),
             offer,
             amount: amount_from_msats(amount_msats, "amount_msats")?,
             message: payer_note,
@@ -579,7 +616,12 @@ pub async fn pay_offer(
         })
         .await
         .map_err(|error| {
-            lexe_pay_error("Failed to pay Lexe offer", "Failed to pay offer", &error)
+            lexe_pay_error(
+                "Failed to pay Lexe offer",
+                "Failed to pay offer",
+                PaymentLookup::PaymentId(&payment_id),
+                &error,
+            )
         })?;
 
     completed_payment_response(payment)
@@ -811,7 +853,8 @@ mod tests {
 
     #[test]
     fn indeterminate_payment_error_requires_lookup_before_retry() {
-        let error = indeterminate_payment_error("payment is still pending");
+        let error =
+            indeterminate_payment_error("payment is still pending", PaymentLookup::InvoiceHash);
         let ApiError::Nwc { code, message } = error else {
             panic!("expected a structured LNI error");
         };
@@ -819,6 +862,44 @@ mod tests {
         assert!(message.contains("indeterminate"));
         assert!(message.contains("lookup_invoice"));
         assert!(message.contains("before retrying"));
+    }
+
+    #[test]
+    fn payer_notes_lexe_would_reject_are_handled_before_paying() {
+        assert_eq!(payer_note_for_lexe(None).unwrap(), None);
+        assert_eq!(payer_note_for_lexe(Some(String::new())).unwrap(), None);
+        assert_eq!(
+            payer_note_for_lexe(Some("a".repeat(200))).unwrap(),
+            Some("a".repeat(200))
+        );
+        for note in ["a".repeat(201), "\u{1F600}".repeat(129)] {
+            let error = payer_note_for_lexe(Some(note)).unwrap_err();
+            assert!(matches!(error, ApiError::InvalidInput(_)), "{error:?}");
+        }
+    }
+
+    /// The SDK checks the note before sending, so its error would otherwise
+    /// read as an unknown outcome. No request leaves this test.
+    #[tokio::test]
+    async fn an_overlong_offer_note_is_rejected_before_lexe_sees_it() {
+        use lexe::{
+            config::WalletEnvConfig,
+            types::auth::{CredentialsRef, RootSeed},
+        };
+
+        let seed = RootSeed::generate();
+        let wallet =
+            LexeWallet::without_db(WalletEnvConfig::testnet3(), CredentialsRef::RootSeed(&seed))
+                .unwrap();
+        let error = pay_offer(
+            &wallet,
+            "lno1zcss9mk8y3wkklfvevcrszlmu23kfrxh49px20665dqwmn4p72pksese".to_owned(),
+            1_000,
+            Some("a".repeat(201)),
+        )
+        .await
+        .unwrap_err();
+        assert!(matches!(error, ApiError::InvalidInput(_)), "{error:?}");
     }
 
     #[test]

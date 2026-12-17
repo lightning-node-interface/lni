@@ -1,120 +1,225 @@
 //! Maps Lexe SDK errors onto LNI's error variants.
 //!
-//! The SDK returns opaque `anyhow` errors, but the node's reply inside them is a
-//! typed [`NodeApiError`] whose `kind` comes from a fixed set. The kind decides
-//! the NWC code through the same normalization the HTTP providers use; only the
-//! node's business failures (insufficient balance, no route), which share one
-//! kind, fall back to the shared message heuristics.
+//! The SDK returns opaque `anyhow` errors, but the reply inside them is a typed
+//! API error (from the node, or from Lexe's gateway or backend) whose `kind`
+//! comes from a fixed set. The kind decides the NWC code through the same
+//! normalization the HTTP providers use; only the node's business failures
+//! (insufficient balance, no route), which share one kind, fall back to the
+//! shared message heuristics.
 
 use lexe::anyhow;
-use lexe_api::error::{NodeApiError, NodeErrorKind, ToHttpStatus};
+use lexe_api::error::{
+    ApiErrorKind, BackendApiError, ErrorCode, GatewayApiError, NodeApiError, NodeErrorKind,
+    ToHttpStatus,
+};
 
 use crate::{
     error_normalization::{map_http_status, map_provider_message, nwc_error},
     ApiError,
 };
 
-/// A revoked or unknown client certificate fails the TLS handshake, so by kind
-/// it looks like a connection failure; only the text says it is the credential.
-/// The SDK also rejects stale credentials locally, with no node reply at all.
-const REJECTED_CREDENTIAL_MARKERS: [&str; 3] = [
-    "previously revoked",
-    "unrecognized cert pk",
+/// Text that identifies a client credential Lexe no longer accepts.
+///
+/// - The node rejects a revoked, expired or unknown client certificate during
+///   the TLS handshake. Its reason stays on the server: the client only
+///   receives a `HandshakeFailure` alert. Lexe uses TLS 1.3, so the client has
+///   already finished its side of the handshake and the error surfaces while
+///   sending the request, not while connecting. Nothing has been sent.
+/// - The SDK itself rejects credentials created by an older wallet app.
+const REJECTED_CREDENTIAL_MARKERS: [&str; 2] = [
+    "received fatal alert: handshakefailure",
     "credentials are out of date",
 ];
 
+/// How a caller can find a payment whose outcome is unknown.
+#[derive(Clone, Copy)]
+pub(crate) enum PaymentLookup<'a> {
+    /// An invoice payment: the caller has the invoice's payment hash.
+    InvoiceHash,
+    /// A Lexe payment id (such as `fs_…` for an offer payment), which
+    /// `lookup_invoice` and `list_transactions` accept as `search`.
+    PaymentId(&'a str),
+}
+
 /// Converts an error from any Lexe SDK call that sends no payment.
 pub(crate) fn lexe_error(context: &str, error: &anyhow::Error) -> ApiError {
-    let Some(reply) = node_reply(error) else {
-        if is_rejected_credential(&format!("{error:#}")) {
-            return nwc_error("UNAUTHORIZED", tidy(&format!("{error:#}")));
+    let Some(reply) = reply(error) else {
+        let detail = format!("{error:#}");
+        if is_rejected_credential(&detail) {
+            return rejected_credential(&detail);
         }
         return ApiError::Api {
-            reason: format!("{context}: {error:#}"),
+            reason: format!("{context}: {detail}"),
         };
     };
-    if is_rejected_credential(&reply.msg) {
-        return nwc_error("UNAUTHORIZED", tidy(&reply.msg));
+    if is_rejected_credential(reply.msg) {
+        return rejected_credential(reply.msg);
     }
 
     match reply.kind {
         NodeErrorKind::Connect | NodeErrorKind::Timeout => {
-            ApiError::NetworkError(format!("{context}: {}", tidy(&reply.msg)))
+            ApiError::NetworkError(format!("{context}: {}", tidy(reply.msg)))
         }
-        _ => nwc_error(nwc_code(reply), tidy(&reply.msg)),
+        _ => nwc_error(nwc_code(&reply), tidy(reply.msg)),
     }
 }
 
 /// Converts an error from a Lexe call that pays: `pay_invoice` or `pay_offer`.
 ///
-/// `submit_context` is the context the SDK adds when the node refuses or never
-/// receives the payment request ("Failed to pay invoice"). Any other error came
-/// from waiting on a payment Lexe had already accepted, and a request that timed
-/// out or got an unreadable reply may have been accepted too: both report an
-/// unknown outcome, so callers look the payment up instead of paying again.
+/// Only an error that proves Lexe never started the payment is a failure; any
+/// other error reports an unknown outcome, so callers look the payment up
+/// instead of paying again:
 ///
-/// A connection that never opened (DNS, TCP or TLS) sent nothing, so it is a
-/// plain failure the caller may retry. It is not a `NetworkError`, because
-/// callers must treat a network error during a payment as an unknown outcome.
+/// - `submit_context` is the context the SDK adds when the node answers the
+///   payment request ("Failed to pay invoice"). Any other error came from
+///   waiting on a payment Lexe had already accepted. Callers validate their
+///   input before calling the SDK, so its own request checks cannot fail here.
+/// - A rejected credential and a connection that never opened sent nothing.
+///   The connection failure is not a `NetworkError`, because callers must
+///   treat a network error during a payment as an unknown outcome.
+/// - The node's refusals (see [`refused_before_sending`]) are failures.
+/// - Everything else, including timeouts, unreadable replies, server errors
+///   and kinds this SDK version does not know, is an unknown outcome.
 pub(crate) fn lexe_pay_error(
     context: &str,
     submit_context: &str,
+    lookup: PaymentLookup<'_>,
     error: &anyhow::Error,
 ) -> ApiError {
+    let unknown = || indeterminate_payment_error(format!("{error:#}"), lookup);
     if error.to_string() != submit_context {
-        return indeterminate_payment_error(format!("{error:#}"));
+        return unknown();
     }
-
-    match node_reply(error) {
-        Some(reply)
-            if matches!(
-                reply.kind,
-                NodeErrorKind::Timeout | NodeErrorKind::Decode | NodeErrorKind::UnknownReqwest
-            ) =>
-        {
-            indeterminate_payment_error(format!("{error:#}"))
-        }
-        Some(reply)
-            if matches!(reply.kind, NodeErrorKind::Connect)
-                && !is_rejected_credential(&reply.msg) =>
-        {
-            ApiError::Api {
-                reason: format!(
-                    "{context}: could not connect to the Lexe node, so the payment was not sent: {}",
-                    tidy(&reply.msg)
-                ),
-            }
-        }
-        _ => lexe_error(context, error),
+    let Some(reply) = reply(error) else {
+        return unknown();
+    };
+    if is_rejected_credential(reply.msg) {
+        return rejected_credential(reply.msg);
     }
+    if !refused_before_sending(reply.kind) {
+        return unknown();
+    }
+    if reply.kind == NodeErrorKind::Connect {
+        return ApiError::Api {
+            reason: format!(
+                "{context}: could not connect to the Lexe node, so the payment was not sent: {}",
+                tidy(reply.msg)
+            ),
+        };
+    }
+    lexe_error(context, error)
 }
 
-pub(crate) fn indeterminate_payment_error(detail: impl std::fmt::Display) -> ApiError {
+pub(crate) fn indeterminate_payment_error(
+    detail: impl std::fmt::Display,
+    lookup: PaymentLookup<'_>,
+) -> ApiError {
+    let recovery = match lookup {
+        PaymentLookup::InvoiceHash => {
+            "call lookup_invoice with the invoice payment hash before retrying".to_owned()
+        }
+        PaymentLookup::PaymentId(id) => {
+            format!("call lookup_invoice with search \"{id}\" before retrying")
+        }
+    };
     nwc_error(
         "PAYMENT_INDETERMINATE",
-        format!(
-            "Lexe payment outcome is indeterminate ({detail}); \
-             call lookup_invoice with the invoice payment hash before retrying"
-        ),
+        format!("Lexe payment outcome is indeterminate ({detail}); {recovery}"),
     )
 }
 
-fn node_reply(error: &anyhow::Error) -> Option<&NodeApiError> {
-    error
-        .chain()
-        .find_map(|cause| cause.downcast_ref::<NodeApiError>())
+/// Whether a node reply of this kind proves the payment was never started.
+///
+/// The match is exhaustive on purpose: a kind added by a newer SDK must be
+/// classified before LNI compiles against it. Kinds a newer node sends to this
+/// SDK arrive as `Unknown` and count as unknown outcomes.
+fn refused_before_sending(kind: NodeErrorKind) -> bool {
+    match kind {
+        // The request was never sent, or was rejected before any handler ran.
+        NodeErrorKind::Building
+        | NodeErrorKind::Connect
+        | NodeErrorKind::Rejection
+        | NodeErrorKind::AtCapacity
+        | NodeErrorKind::ClientAuth
+        | NodeErrorKind::InsufficientScope
+        | NodeErrorKind::WrongUserPk
+        | NodeErrorKind::WrongNodePk
+        | NodeErrorKind::WrongMeasurement
+        | NodeErrorKind::BadAuth
+        | NodeErrorKind::NotFound => true,
+        // The node's own refusal: insufficient balance, no route, a bad
+        // invoice. Assumes the node answers with `Command` only when it did
+        // not start the payment.
+        NodeErrorKind::Command => true,
+        // May follow a payment the node already started: its handler timed
+        // out (Lexe answers `Server`), the gateway lost the node mid-request,
+        // or the reply never arrived intact.
+        NodeErrorKind::Unknown(_)
+        | NodeErrorKind::UnknownReqwest
+        | NodeErrorKind::Timeout
+        | NodeErrorKind::Decode
+        | NodeErrorKind::Server
+        | NodeErrorKind::General
+        | NodeErrorKind::Provision
+        | NodeErrorKind::Proxy => false,
+    }
 }
 
-fn nwc_code(reply: &NodeApiError) -> &'static str {
+/// A typed reply found in a Lexe SDK error chain.
+struct Reply<'a> {
+    kind: NodeErrorKind,
+    status: u16,
+    msg: &'a str,
+}
+
+fn reply(error: &anyhow::Error) -> Option<Reply<'_>> {
+    error.chain().find_map(|cause| {
+        if let Some(reply) = cause.downcast_ref::<NodeApiError>() {
+            return Some(Reply {
+                kind: reply.kind,
+                status: reply.kind.to_http_status().as_u16(),
+                msg: &reply.msg,
+            });
+        }
+        // Payment lookups ask the gateway first, and the SDK fetches auth
+        // tokens from the backend.
+        if let Some(reply) = cause.downcast_ref::<GatewayApiError>() {
+            return Some(shared_kind_reply(
+                reply.kind.to_code(),
+                reply.kind.to_http_status().as_u16(),
+                &reply.msg,
+            ));
+        }
+        cause.downcast_ref::<BackendApiError>().map(|reply| {
+            shared_kind_reply(
+                reply.kind.to_code(),
+                reply.kind.to_http_status().as_u16(),
+                &reply.msg,
+            )
+        })
+    })
+}
+
+/// Lexe's services share error codes below 100 (connect, timeout, client
+/// auth, …); codes from 100 up mean something different in each service.
+fn shared_kind_reply(code: ErrorCode, status: u16, msg: &str) -> Reply<'_> {
+    let kind = if code < 100 {
+        NodeErrorKind::from_code(code)
+    } else {
+        NodeErrorKind::Unknown(code)
+    };
+    Reply { kind, status, msg }
+}
+
+fn nwc_code(reply: &Reply<'_>) -> &'static str {
     match reply.kind {
         NodeErrorKind::AtCapacity => Some("RATE_LIMITED"),
         // Balance, routing and invoice failures all arrive as these kinds, with
         // the reason only in the node's message.
         NodeErrorKind::Command | NodeErrorKind::General | NodeErrorKind::Rejection => {
-            map_provider_message(Some(&reply.msg))
+            map_provider_message(Some(reply.msg))
         }
-        _ => map_http_status(Some(reply.kind.to_http_status().as_u16()))
-            .or_else(|| map_provider_message(Some(&reply.msg))),
+        _ => map_http_status(Some(reply.status)).or_else(|| map_provider_message(Some(reply.msg))),
     }
     .unwrap_or("OTHER")
 }
@@ -126,10 +231,24 @@ fn is_rejected_credential(message: &str) -> bool {
         .any(|marker| message.contains(marker))
 }
 
+fn rejected_credential(detail: &str) -> ApiError {
+    nwc_error(
+        "UNAUTHORIZED",
+        format!(
+            "Lexe no longer accepts these client credentials; they may be revoked, expired or \
+             out of date ({})",
+            tidy(detail)
+        ),
+    )
+}
+
 /// Collapses whitespace: some of Lexe's messages carry stray line breaks.
 fn tidy(message: &str) -> String {
     message.split_whitespace().collect::<Vec<_>>().join(" ")
 }
+
+#[cfg(test)]
+mod connection_tests;
 
 #[cfg(test)]
 mod tests {
@@ -151,6 +270,7 @@ mod tests {
         lexe_pay_error(
             "Failed to pay Lexe invoice",
             "Failed to pay invoice",
+            PaymentLookup::InvoiceHash,
             &error,
         )
     }
@@ -207,6 +327,7 @@ mod tests {
             (NodeErrorKind::Server, "INTERNAL"),
             (NodeErrorKind::Proxy, "INTERNAL"),
             (NodeErrorKind::Provision, "INTERNAL"),
+            (NodeErrorKind::Unknown(999), "INTERNAL"),
             (NodeErrorKind::WrongUserPk, "OTHER"),
         ] {
             let (code, _) = nwc(lexe_error(
@@ -229,13 +350,34 @@ mod tests {
         assert_eq!(code, "RESTRICTED");
     }
 
+    /// Every kind is either a refusal or an unknown outcome during a payment.
     #[test]
-    fn a_revoked_client_certificate_is_unauthorized_not_a_network_error() {
-        let (code, _) = nwc(pay(submitted(
-            NodeErrorKind::Connect,
-            "error sending request: client error (Connect): Client was previously revoked",
-        )));
-        assert_eq!(code, "UNAUTHORIZED");
+    fn every_payment_reply_kind_is_classified() {
+        let mut kinds = NodeErrorKind::KINDS.to_vec();
+        kinds.push(NodeErrorKind::Unknown(999));
+        for kind in kinds {
+            let error = pay(submitted(kind, "detail"));
+            let unknown = matches!(
+                &error,
+                ApiError::Nwc { code, .. } if code == "PAYMENT_INDETERMINATE"
+            );
+            assert_eq!(
+                unknown,
+                !refused_before_sending(kind),
+                "{kind:?}: {error:?}"
+            );
+        }
+        for kind in [
+            NodeErrorKind::UnknownReqwest,
+            NodeErrorKind::Timeout,
+            NodeErrorKind::Decode,
+            NodeErrorKind::Server,
+            NodeErrorKind::General,
+            NodeErrorKind::Proxy,
+            NodeErrorKind::Unknown(999),
+        ] {
+            assert!(!refused_before_sending(kind), "{kind:?}");
+        }
     }
 
     #[test]
@@ -243,8 +385,12 @@ mod tests {
         let error = anyhow::anyhow!(
             "Client credentials are out of date. Please create a new one from within the Lexe wallet app."
         );
-        let (code, _) = nwc(lexe_error("Failed to initialize Lexe wallet", &error));
+        let (code, message) = nwc(lexe_error("Failed to initialize Lexe wallet", &error));
         assert_eq!(code, "UNAUTHORIZED");
+        assert!(
+            message.contains("Client credentials are out of date"),
+            "{message}"
+        );
     }
 
     #[test]
@@ -260,31 +406,19 @@ mod tests {
     }
 
     #[test]
-    fn a_payment_that_never_connected_is_a_plain_failure() {
-        let error = pay(submitted(
-            NodeErrorKind::Connect,
-            "error sending request: connection refused",
-        ));
-        let ApiError::Api { reason } = error else {
-            panic!("expected an API error, got {error:?}");
-        };
-        assert_eq!(
-            reason,
-            "Failed to pay Lexe invoice: could not connect to the Lexe node, \
-             so the payment was not sent: error sending request: connection refused"
-        );
-    }
-
-    #[test]
-    fn a_payment_request_that_may_have_arrived_is_indeterminate() {
-        for kind in [
-            NodeErrorKind::Timeout,
-            NodeErrorKind::Decode,
-            NodeErrorKind::UnknownReqwest,
-        ] {
-            let (code, message) = nwc(pay(submitted(kind, "request failed")));
-            assert_eq!(code, "PAYMENT_INDETERMINATE", "{kind:?}");
-            assert!(message.contains("lookup_invoice"));
+    fn gateway_replies_use_the_shared_kinds() {
+        for (code, expected) in [(3, "network"), (9, "UNAUTHORIZED"), (100, "INTERNAL")] {
+            let error = anyhow::Error::new(GatewayApiError {
+                kind: lexe_api::error::GatewayErrorKind::from_code(code),
+                msg: "detail".to_owned(),
+                ..Default::default()
+            })
+            .context("Failed to sync payments");
+            match lexe_error("Failed to sync Lexe payments", &error) {
+                ApiError::NetworkError(_) => assert_eq!(expected, "network", "{code}"),
+                ApiError::Nwc { code: nwc, .. } => assert_eq!(nwc, expected, "{code}"),
+                other => panic!("{code}: {other:?}"),
+            }
         }
     }
 
@@ -297,7 +431,23 @@ mod tests {
     }
 
     #[test]
-    fn errors_without_a_node_reply_keep_the_cause_chain() {
+    fn an_offer_payment_names_its_payment_id() {
+        let error = reply(NodeErrorKind::Timeout, "timed out").context("Failed to pay offer");
+        let (code, message) = nwc(lexe_pay_error(
+            "Failed to pay Lexe offer",
+            "Failed to pay offer",
+            PaymentLookup::PaymentId("fs_0101"),
+            &error,
+        ));
+        assert_eq!(code, "PAYMENT_INDETERMINATE");
+        assert!(
+            message.ends_with("call lookup_invoice with search \"fs_0101\" before retrying"),
+            "{message}"
+        );
+    }
+
+    #[test]
+    fn errors_without_a_reply_keep_the_cause_chain() {
         let error = anyhow::anyhow!("disk full").context("Failed to open payments db");
         let ApiError::Api { reason } = lexe_error("Failed to sync Lexe payments", &error) else {
             panic!("expected an API error");
