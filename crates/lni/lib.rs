@@ -300,6 +300,7 @@ pub mod lexe {
     pub mod lib;
     pub mod onchain;
     pub use connect::{LexeConnectOptions, LexeConnectResponse, LexeConnectSession};
+    pub use error::indeterminate_payment_id;
     pub use lib::{
         LexeAddressCheck, LexeClientInfo, LexeConfig, LexeHumanBitcoinAddress, LexeNode,
         LexeReceivingCapabilities,

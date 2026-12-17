@@ -271,6 +271,12 @@ fn payment_matches(
     let Some(search) = search.filter(|search| !search.is_empty()) else {
         return true;
     };
+    // A whole payment id, such as the `fs_…` an unknown-outcome error names,
+    // selects that payment only. Free text could also match another payment
+    // whose note or description happens to contain the id.
+    if let Some(id) = search_payment_id(search) {
+        return payment.index.id == id;
+    }
     let search = search.to_ascii_lowercase();
     let contains = |value: Option<&str>| {
         value.is_some_and(|value| value.to_ascii_lowercase().contains(&search))
@@ -293,8 +299,12 @@ fn payment_matches(
             .hash
             .as_ref()
             .is_some_and(|hash| hash.to_string().to_ascii_lowercase().contains(&search))
-        // The payment id that an unknown-outcome error names, such as `fs_…`.
-        || contains(Some(&payment.index.id.to_string()))
+}
+
+/// The payment id a search names in full, as Lexe writes it (`<kind>_<id>`).
+/// Every kind's id is hex, so case does not matter.
+fn search_payment_id(search: &str) -> Option<PaymentId> {
+    PaymentId::from_str(&search.trim().to_ascii_lowercase()).ok()
 }
 
 async fn matching_payments(
@@ -909,5 +919,42 @@ mod tests {
 
         assert_eq!(preimage.to_string(), "..");
         assert_eq!(payment_preimage_to_hex(&preimage), expected);
+    }
+
+    fn offer_payment(id: PaymentId, note: Option<&str>) -> Payment {
+        serde_json::from_value(serde_json::json!({
+            "index": format!("0000001797000000000-{id}"),
+            "rail": "offer",
+            "kind": "offer",
+            "direction": "outbound",
+            "amount": "1000",
+            "fees": "0",
+            "status": "pending",
+            "status_msg": "",
+            "personal_note": note,
+            "created_at": 1_797_000_000_000u64,
+            "updated_at": 1_797_000_000_000u64,
+        }))
+        .unwrap()
+    }
+
+    #[test]
+    fn a_payment_id_search_matches_only_that_payment() {
+        let wanted = PaymentId::OfferSend(ClientPaymentId::generate());
+        let other = PaymentId::OfferSend(ClientPaymentId::generate());
+        let attempt = offer_payment(wanted, None);
+        // Another payment whose note quotes the id must not answer for it.
+        let quoting = offer_payment(other, Some(&format!("re: {wanted}")));
+        let search = wanted.to_string();
+        let matches = |payment: &Payment, search: &str| {
+            payment_matches(payment, None, Some(search), None, None)
+        };
+
+        assert!(matches(&attempt, &search));
+        assert!(matches(&attempt, &format!(" {} ", search.to_uppercase())));
+        assert!(!matches(&quoting, &search));
+        // Anything short of a whole id is still free text.
+        assert!(matches(&quoting, "re: fs_"));
+        assert!(!matches(&attempt, "re: fs_"));
     }
 }

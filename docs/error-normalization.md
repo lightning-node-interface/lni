@@ -274,6 +274,6 @@ Payments use stricter rules, because a failure that may have been sent invites a
 | Any error after Lexe accepted the payment | `PAYMENT_INDETERMINATE` |
 | A completed payment without a hash or preimage | `PAYMENT_INDETERMINATE` |
 
-A `PAYMENT_INDETERMINATE` message says how to find the payment: by the invoice's payment hash, or for an offer by its Lexe payment id (`fs_…`), which `lookup_invoice` and `list_transactions` accept as `search`. `pay_offer` rejects a payer note longer than 200 characters or 512 UTF-8 bytes as `InvalidInput` before calling Lexe, and sends an empty note as none.
+A `PAYMENT_INDETERMINATE` message says how to find the payment: by the invoice's payment hash, or for an offer by its Lexe payment id (`fs_…`), which `lookup_invoice` and `list_transactions` accept as `search`. A `search` that is a whole Lexe payment id matches that payment only, never another payment whose text contains it. `pay_offer` rejects a payer note longer than 200 characters or 512 UTF-8 bytes as `InvalidInput` before calling Lexe, and sends an empty note as none.
 
 Assumption to confirm with Lexe: the node answers a payment request with `Command` only when it did not start the payment.

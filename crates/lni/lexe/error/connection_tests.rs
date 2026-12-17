@@ -136,9 +136,12 @@ where
         });
     }
 
+    // `resolve` only changes DNS, so a proxy from the environment would still
+    // take the request away from the local listener.
     let builder = RestClient::client_builder("lni-test")
         .use_preconfigured_tls(client_config)
-        .resolve(&dns_name, address);
+        .resolve(&dns_name, address)
+        .no_proxy();
     let rest =
         RestClient::from_builder(builder, "lni-test", "node", Duration::from_secs(2)).unwrap();
     let url = format!("https://{dns_name}:{}/user/v1/pay_invoice", address.port());

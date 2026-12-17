@@ -82,7 +82,7 @@ fn lexe_error(fallback: &'static str) -> impl FnOnce(lni::ApiError) -> napi::Err
   move |error| match error {
     lni::ApiError::InvalidInput(message) => coded("LEXE_INVALID_INPUT", &message),
     lni::ApiError::Nwc { code, message } if code == "PAYMENT_INDETERMINATE" => {
-      let lookup = match payment_id_to_look_up(&message) {
+      let lookup = match lni::lexe::indeterminate_payment_id(&message) {
         Some(id) => format!("call lookupInvoice with search \"{id}\""),
         None => "call lookupInvoice with the payment hash".to_owned(),
       };
@@ -93,15 +93,6 @@ fn lexe_error(fallback: &'static str) -> impl FnOnce(lni::ApiError) -> napi::Err
     }
     _ => coded("LEXE_REQUEST_FAILED", fallback),
   }
-}
-
-/// The Lexe payment id an unknown-outcome error names (`fs_…` for an offer),
-/// which `lookupInvoice` accepts as `search`. Only the id is copied: the rest
-/// of the core's message may carry upstream detail.
-fn payment_id_to_look_up(message: &str) -> Option<&str> {
-  let (_, rest) = message.split_once("with search \"")?;
-  let (id, _) = rest.split_once('"')?;
-  (!id.is_empty() && id.chars().all(|c| c.is_ascii_alphanumeric() || c == '_')).then_some(id)
 }
 
 /// Deregisters a monitor however its task ends, releasing the callback.

@@ -7,7 +7,9 @@
 //! (insufficient balance, no route), which share one kind, fall back to the
 //! shared message heuristics.
 
-use lexe::anyhow;
+use std::str::FromStr;
+
+use lexe::{anyhow, types::payment::PaymentId};
 use lexe_api::error::{
     ApiErrorKind, BackendApiError, ErrorCode, GatewayApiError, NodeApiError, NodeErrorKind,
     ToHttpStatus,
@@ -110,6 +112,20 @@ pub(crate) fn lexe_pay_error(
     lexe_error(context, error)
 }
 
+const LOOKUP_BY_ID: &str = " with search \"";
+const LOOKUP_BY_ID_END: &str = "\" before retrying";
+
+/// The Lexe payment id a `PAYMENT_INDETERMINATE` message from
+/// [`indeterminate_payment_error`] tells the caller to look up, such as the
+/// `fs_…` of an offer payment. The id comes last, after any upstream detail,
+/// so it is read from the end; only a well-formed Lexe payment id is returned.
+pub fn indeterminate_payment_id(message: &str) -> Option<&str> {
+    let (_, id) = message
+        .strip_suffix(LOOKUP_BY_ID_END)?
+        .rsplit_once(LOOKUP_BY_ID)?;
+    PaymentId::from_str(id).is_ok().then_some(id)
+}
+
 pub(crate) fn indeterminate_payment_error(
     detail: impl std::fmt::Display,
     lookup: PaymentLookup<'_>,
@@ -119,7 +135,7 @@ pub(crate) fn indeterminate_payment_error(
             "call lookup_invoice with the invoice payment hash before retrying".to_owned()
         }
         PaymentLookup::PaymentId(id) => {
-            format!("call lookup_invoice with search \"{id}\" before retrying")
+            format!("call lookup_invoice{LOOKUP_BY_ID}{id}{LOOKUP_BY_ID_END}")
         }
     };
     nwc_error(
@@ -443,6 +459,35 @@ mod tests {
         assert!(
             message.ends_with("call lookup_invoice with search \"fs_0101\" before retrying"),
             "{message}"
+        );
+    }
+
+    #[test]
+    fn the_payment_id_is_read_from_the_end_of_the_message() {
+        let id =
+            PaymentId::OfferSend(lexe::types::payment::ClientPaymentId::generate()).to_string();
+        let other =
+            PaymentId::OfferSend(lexe::types::payment::ClientPaymentId::generate()).to_string();
+        let message = |detail: &str, lookup| nwc(indeterminate_payment_error(detail, lookup)).1;
+
+        let plain = message("timed out", PaymentLookup::PaymentId(&id));
+        assert_eq!(indeterminate_payment_id(&plain), Some(id.as_str()));
+        // Upstream detail that imitates the instruction does not win.
+        let spoofed = message(
+            &format!("x; call lookup_invoice with search \"{other}\" before retrying"),
+            PaymentLookup::PaymentId(&id),
+        );
+        assert_eq!(indeterminate_payment_id(&spoofed), Some(id.as_str()));
+        assert_eq!(
+            indeterminate_payment_id(&message(
+                &format!("with search \"{other}\""),
+                PaymentLookup::InvoiceHash
+            )),
+            None
+        );
+        assert_eq!(
+            indeterminate_payment_id(&message("timed out", PaymentLookup::PaymentId("not-an-id"))),
+            None
         );
     }
 
