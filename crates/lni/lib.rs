@@ -296,6 +296,7 @@ pub mod lexe {
     mod address;
     pub mod api;
     pub mod connect;
+    mod error;
     pub mod lib;
     pub mod onchain;
     pub use connect::{LexeConnectOptions, LexeConnectResponse, LexeConnectSession};

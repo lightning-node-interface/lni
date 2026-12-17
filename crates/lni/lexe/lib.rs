@@ -157,9 +157,7 @@ impl LexeNode {
         } else {
             LexeWallet::without_db(env_config, CredentialsRef::from(&credentials))
         }
-        .map_err(|error| ApiError::Api {
-            reason: format!("Failed to initialize Lexe wallet: {error}"),
-        })?;
+        .map_err(|error| super::error::lexe_error("Failed to initialize Lexe wallet", &error))?;
 
         Ok(Self {
             config,
@@ -197,8 +195,8 @@ impl LexeNode {
             .wallet
             .get_next_unused_address()
             .await
-            .map_err(|error| ApiError::Api {
-                reason: format!("Failed to get Lexe receiving address: {error}"),
+            .map_err(|error| {
+                super::error::lexe_error("Failed to get Lexe receiving address", &error)
             })?;
         let network = if self.network == "mainnet" {
             "bitcoin"

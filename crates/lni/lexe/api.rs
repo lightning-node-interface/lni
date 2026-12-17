@@ -21,7 +21,10 @@ use crate::{
     PayInvoiceParams, PayInvoiceResponse, Permissions, Transaction,
 };
 
-use super::{LexeClientInfo, LexeHumanBitcoinAddress};
+use super::{
+    error::{indeterminate_payment_error, lexe_error, lexe_pay_error},
+    LexeClientInfo, LexeHumanBitcoinAddress,
+};
 
 const PAYMENT_PAGE_SIZE: usize = 100;
 
@@ -303,7 +306,7 @@ async fn matching_payments(
     wallet
         .sync_payments()
         .await
-        .map_err(|error| api_error("Failed to sync Lexe payments", error))?;
+        .map_err(|error| lexe_error("Failed to sync Lexe payments", &error))?;
 
     let mut after = None;
     let mut skipped = 0usize;
@@ -317,7 +320,7 @@ async fn matching_payments(
                 Some(PAYMENT_PAGE_SIZE),
                 after.as_ref(),
             )
-            .map_err(|error| api_error("Failed to list Lexe payments", error))?;
+            .map_err(|error| lexe_error("Failed to list Lexe payments", &error))?;
         let next_index = page.next_index;
 
         for payment in page.payments {
@@ -347,16 +350,6 @@ async fn matching_payments(
             Some(next) if Some(next) != after => after = Some(next),
             _ => return Ok(matches),
         }
-    }
-}
-
-fn indeterminate_payment_error(detail: impl std::fmt::Display) -> ApiError {
-    ApiError::Nwc {
-        code: "PAYMENT_INDETERMINATE".to_owned(),
-        message: format!(
-            "Lexe payment timed out and its outcome is indeterminate ({detail}); \
-             call lookup_invoice with the invoice payment hash before retrying"
-        ),
     }
 }
 
@@ -407,7 +400,7 @@ pub async fn get_info(wallet: &LexeWallet, network: &str) -> Result<NodeInfo, Ap
     let info = wallet
         .node_info()
         .await
-        .map_err(|error| api_error("Failed to get Lexe node info", error))?;
+        .map_err(|error| lexe_error("Failed to get Lexe node info", &error))?;
 
     Ok(NodeInfo {
         alias: "Lexe".to_owned(),
@@ -435,7 +428,7 @@ pub async fn get_human_bitcoin_address(
     let response = wallet
         .get_human_bitcoin_address()
         .await
-        .map_err(|error| api_error("Failed to get Lexe Human Bitcoin Address", error))?;
+        .map_err(|error| lexe_error("Failed to get Lexe Human Bitcoin Address", &error))?;
 
     Ok(LexeHumanBitcoinAddress {
         human_bitcoin_address: response.human_bitcoin_address,
@@ -470,7 +463,7 @@ pub async fn create_invoice(
             partner_base_fee: None,
         })
         .await
-        .map_err(|error| api_error("Failed to create Lexe invoice", error))?;
+        .map_err(|error| lexe_error("Failed to create Lexe invoice", &error))?;
 
     Ok(Transaction {
         type_: "incoming".to_owned(),
@@ -529,7 +522,13 @@ pub async fn pay_invoice(
     } else {
         wallet.pay_invoice(request).await
     }
-    .map_err(|error| api_error("Failed to pay Lexe invoice", error))?;
+    .map_err(|error| {
+        lexe_pay_error(
+            "Failed to pay Lexe invoice",
+            "Failed to pay invoice",
+            &error,
+        )
+    })?;
 
     completed_payment_response(payment)
 }
@@ -545,7 +544,7 @@ pub async fn create_offer(
             expiration_secs: None,
         })
         .await
-        .map_err(|error| api_error("Failed to create Lexe offer", error))?;
+        .map_err(|error| lexe_error("Failed to create Lexe offer", &error))?;
     let offer = response.offer;
 
     Ok(Offer {
@@ -579,7 +578,9 @@ pub async fn pay_offer(
             personal_note: None,
         })
         .await
-        .map_err(|error| api_error("Failed to pay Lexe offer", error))?;
+        .map_err(|error| {
+            lexe_pay_error("Failed to pay Lexe offer", "Failed to pay offer", &error)
+        })?;
 
     completed_payment_response(payment)
 }
