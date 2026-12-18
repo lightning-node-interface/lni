@@ -1,9 +1,11 @@
 name: Build and release @sunnyln/react-native-lni-lexe
 
 # Pull requests and pushes build and test the package. Only a
-# react-native-lni-lexe-v* tag publishes, and only after a maintainer approves
-# the npm-publish environment. npm trusts this workflow through OIDC (trusted
-# publishing), so the repository stores no npm token.
+# react-native-lni-lexe-v* tag releases, and only after a maintainer approves
+# the npm-publish environment. That run stages the version on npm, which a
+# maintainer then approves with 2FA before anyone can install it. npm trusts
+# this workflow through OIDC (trusted publishing), so the repository stores no
+# npm token.
 
 on:
   push:
@@ -223,7 +225,7 @@ jobs:
           if-no-files-found: error
 
   publish:
-    name: Publish to npm
+    name: Stage on npm
     if: startsWith(github.ref, 'refs/tags/react-native-lni-lexe-v') && github.event_name == 'push'
     needs: package
     runs-on: ubuntu-24.04
@@ -268,22 +270,34 @@ jobs:
             echo "dist-tag=$dist_tag"
             echo "prerelease=$prerelease"
           } >> "$GITHUB_OUTPUT"
-      - name: Publish the tested tarball
+      - name: Stage the tested tarball on npm
         working-directory: release
         env:
           TARBALL: ${{ steps.release.outputs.tarball }}
           SPEC: ${{ steps.release.outputs.spec }}
           NPM_DIST_TAG: ${{ steps.release.outputs.dist-tag }}
-        # The tarball path keeps its leading ./ because npm 11 reads x.tgz
-        # without it as a GitHub owner/repo shorthand. Authenticates through
-        # GitHub OIDC; no npm token is stored. A rerun skips a version that is
-        # already on npm, so it can still finish the GitHub release.
+        # Staged publishing: this job uploads the version, but npm does not
+        # make it installable until a maintainer approves it with 2FA. The
+        # trusted publisher is set to allow staging only, so a stolen workflow
+        # run cannot publish on its own. Authenticates through GitHub OIDC; no
+        # npm token is stored. The tarball path keeps its leading ./ because
+        # npm 11 reads x.tgz without it as a GitHub owner/repo shorthand.
         run: |
           if npm view "$SPEC" version >/dev/null 2>&1; then
             echo "$SPEC is already published, skipping"
             exit 0
           fi
-          npm publish "$TARBALL" --ignore-scripts --access public --provenance --tag "$NPM_DIST_TAG"
+          npm stage publish "$TARBALL" --ignore-scripts --access public --provenance --tag "$NPM_DIST_TAG"
+          {
+            echo "### $SPEC is staged on npm"
+            echo
+            echo "It is not installable until a maintainer approves it with 2FA, on the package's page on npmjs.com or with:"
+            echo
+            echo '```sh'
+            echo "npm stage list ${SPEC%@*}"
+            echo 'npm stage approve <stage-id>'
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
       # softprops/action-gh-release@v2
       - uses: softprops/action-gh-release@a06a81a03ee405af7f2048a818ed3f03bbf83c7b
         with:

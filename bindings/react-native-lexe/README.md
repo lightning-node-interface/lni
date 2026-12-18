@@ -148,15 +148,19 @@ GitHub Actions builds and publishes it
    macOS, checks that the regenerated bindings match the committed ones, runs
    the lint, type and unit checks, and packs the tarball.
 4. The publish job waits in the `npm-publish` environment until a maintainer
-   approves it. It then publishes the tested tarball with npm provenance and
+   approves it. It then stages the tested tarball on npm with provenance and
    attaches it to a GitHub release.
+5. A maintainer approves the staged version with 2FA, on the package's page on
+   npmjs.com or with `npm stage list @sunnyln/react-native-lni-lexe` and
+   `npm stage approve <stage-id>`. Only then can anyone install it.
 
-npm accepts the publish through trusted publishing (GitHub OIDC), so the
+npm accepts the upload through trusted publishing (GitHub OIDC), so the
 repository stores no npm token. A maintainer sets this up once in the
 package's npm settings: a trusted publisher with repository
 `lightning-node-interface/lni`, workflow `build-react-native-lexe.yml` and
-environment `npm-publish`. Only tags matching `react-native-lni-lexe-v*` may
-deploy to that environment. A version with a pre-release suffix, such as
+environment `npm-publish`, with "Allow npm publish" left off so the workflow
+can only stage. Only tags matching `react-native-lni-lexe-v*` may deploy to
+that environment. A version with a pre-release suffix, such as
 `0.2.28-rc.1`, is published under the `next` dist-tag instead of `latest`.
 
 Pull requests that touch the package or `crates/lni` run the same build and
