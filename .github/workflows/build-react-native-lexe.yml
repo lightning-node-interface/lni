@@ -97,7 +97,11 @@ jobs:
             exit 1
           fi
       - name: Build the example app against the new libraries
-        run: yarn verify:android
+        # `yarn build` runs codegen, which writes the NativeLniLexeSpec class
+        # the module's Kotlin extends into android/generated.
+        run: |
+          yarn build
+          yarn verify:android
       # actions/upload-artifact@v4
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
