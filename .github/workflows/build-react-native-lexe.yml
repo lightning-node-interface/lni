@@ -1,0 +1,308 @@
+name: Build and release @sunnyln/react-native-lni-lexe
+
+# Pull requests and pushes build and test the package. Only a
+# react-native-lni-lexe-v* tag releases, and only after a maintainer approves
+# the npm-publish environment. That run stages the version on npm, which a
+# maintainer then approves with 2FA before anyone can install it. npm trusts
+# this workflow through OIDC (trusted publishing), so the repository stores no
+# npm token.
+
+on:
+  push:
+    branches: [master, main]
+    tags: ['react-native-lni-lexe-v*']
+    paths:
+      - '.github/workflows/build-react-native-lexe.yml'
+      - 'Cargo.toml'
+      - 'Cargo.lock'
+      - 'crates/lni/**'
+      - 'bindings/react-native-lexe/**'
+  pull_request:
+    paths:
+      - '.github/workflows/build-react-native-lexe.yml'
+      - 'Cargo.toml'
+      - 'Cargo.lock'
+      - 'crates/lni/**'
+      - 'bindings/react-native-lexe/**'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  CARGO_TERM_COLOR: always
+  CARGO_INCREMENTAL: '0'
+  PACKAGE_DIR: bindings/react-native-lexe
+  # uniffi-bindgen-react-native formats the C++ it generates when clang-format
+  # is on PATH and skips formatting otherwise. The committed bindings are
+  # formatted; clang-format 17 through 22 all give the committed output.
+  CLANG_FORMAT_VERSION: '20.1.8'
+
+jobs:
+  android:
+    name: Build Android libraries
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    defaults:
+      run:
+        shell: bash
+        working-directory: bindings/react-native-lexe
+    env:
+      ANDROID_NDK_VERSION: '27.1.12297006'
+      CARGO_NDK_VERSION: '4.1.2'
+    steps:
+      # actions/checkout@v4
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
+      # actions/setup-node@v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version-file: bindings/react-native-lexe/.nvmrc
+      # dtolnay/rust-toolchain@stable
+      - uses: dtolnay/rust-toolchain@4be9e76fd7c4901c61fb841f559994984270fce7
+        with:
+          toolchain: stable
+          targets: aarch64-linux-android,armv7-linux-androideabi,i686-linux-android,x86_64-linux-android
+      - name: Install the Android NDK, JDK 17 and cargo-ndk
+        run: |
+          # Answer any license prompt without a pipe: under pipefail, `yes`
+          # exiting on SIGPIPE would fail the step after a good install.
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "ndk;$ANDROID_NDK_VERSION" < <(yes) > /dev/null
+          test -f "$ANDROID_HOME/ndk/$ANDROID_NDK_VERSION/source.properties"
+          echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/$ANDROID_NDK_VERSION" >> "$GITHUB_ENV"
+          echo "JAVA_HOME=$JAVA_HOME_17_X64" >> "$GITHUB_ENV"
+          cargo install cargo-ndk --version "$CARGO_NDK_VERSION" --locked
+      - name: Install clang-format and the pinned Yarn
+        run: &install-tools |
+          python3 -m venv "$RUNNER_TEMP/clang-format"
+          "$RUNNER_TEMP/clang-format/bin/pip" install --quiet "clang-format==$CLANG_FORMAT_VERSION"
+          mkdir -p "$RUNNER_TEMP/bin"
+          ln -s "$RUNNER_TEMP/clang-format/bin/clang-format" "$RUNNER_TEMP/bin/clang-format"
+          # Package scripts call `yarn` by name; run the release the repo pins.
+          printf '#!/usr/bin/env bash\nexec node "%s" "$@"\n' "$PWD/.yarn/releases/yarn-4.11.0.cjs" > "$RUNNER_TEMP/bin/yarn"
+          chmod +x "$RUNNER_TEMP/bin/yarn"
+          echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
+      - name: Install JavaScript dependencies
+        run: yarn install --immutable
+      - name: Build the Rust library for four Android ABIs and regenerate bindings
+        run: yarn ubrn:android
+      - name: Check the regenerated bindings match the committed ones
+        run: &check-generated |
+          changes="$(git status --porcelain --untracked-files=all -- .)"
+          if [ -n "$changes" ]; then
+            echo "::error::Regenerating the bindings changed tracked files. Run the ubrn build locally and commit the result."
+            echo "$changes"
+            git --no-pager diff --stat -- .
+            exit 1
+          fi
+      - name: Build the example app against the new libraries
+        # `yarn build` runs codegen, which writes the NativeLniLexeSpec class
+        # the module's Kotlin extends into android/generated.
+        run: |
+          yarn build
+          yarn verify:android
+      # actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: react-native-lexe-android-jnilibs
+          path: bindings/react-native-lexe/android/src/main/jniLibs/
+          if-no-files-found: error
+
+  ios:
+    name: Build iOS framework
+    runs-on: macos-15
+    timeout-minutes: 90
+    defaults:
+      run:
+        shell: bash
+        working-directory: bindings/react-native-lexe
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version-file: bindings/react-native-lexe/.nvmrc
+      - uses: dtolnay/rust-toolchain@4be9e76fd7c4901c61fb841f559994984270fce7
+        with:
+          toolchain: stable
+          targets: aarch64-apple-ios,aarch64-apple-ios-sim
+      - name: Install clang-format and the pinned Yarn
+        run: *install-tools
+      - name: Install JavaScript dependencies
+        run: yarn install --immutable
+      - name: Build the Rust library for device and simulator and regenerate bindings
+        run: yarn ubrn:ios
+      - name: Check the regenerated bindings match the committed ones
+        run: *check-generated
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: react-native-lexe-ios-xcframework
+          path: bindings/react-native-lexe/ReactNativeLexeFramework.xcframework/
+          if-no-files-found: error
+
+  package:
+    name: Test and pack
+    needs: [android, ios]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: bash
+        working-directory: bindings/react-native-lexe
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version-file: bindings/react-native-lexe/.nvmrc
+      - name: Install clang-format and the pinned Yarn
+        run: *install-tools
+      - name: Install JavaScript dependencies
+        run: yarn install --immutable
+      # actions/download-artifact@v4
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: react-native-lexe-android-jnilibs
+          path: bindings/react-native-lexe/android/src/main/jniLibs
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: react-native-lexe-ios-xcframework
+          path: bindings/react-native-lexe/ReactNativeLexeFramework.xcframework
+      - name: Build, lint, typecheck and test
+        run: |
+          yarn build
+          yarn lint
+          yarn typecheck
+          yarn test
+      - name: Check the native libraries for every platform
+        run: yarn verify:native
+      - name: Check the build left tracked files unchanged
+        run: *check-generated
+      - name: Check a release tag names the package version
+        run: |
+          version="$(node -p 'require("./package.json").version')"
+          echo "Package version: $version"
+          if [[ "$GITHUB_REF" == refs/tags/* ]] && [ "$GITHUB_REF_NAME" != "react-native-lni-lexe-v$version" ]; then
+            echo "::error::Tag $GITHUB_REF_NAME does not match package.json version $version (expected react-native-lni-lexe-v$version)."
+            exit 1
+          fi
+      - name: Pack the tarball
+        run: |
+          mkdir -p "$GITHUB_WORKSPACE/release"
+          npm pack --pack-destination "$GITHUB_WORKSPACE/release"
+      - name: Check the tarball holds the native libraries and Android rules
+        working-directory: release
+        run: |
+          tarball="$(ls ./*.tgz)"
+          tar -tzf "$tarball" > contents.txt
+          for path in \
+            package/package.json \
+            package/lib/module/index.js \
+            package/android/build.gradle \
+            package/android/proguard-rules.pro \
+            package/android/src/main/jniLibs/arm64-v8a/libreact_native_lexe.so \
+            package/android/src/main/jniLibs/armeabi-v7a/libreact_native_lexe.so \
+            package/android/src/main/jniLibs/x86/libreact_native_lexe.so \
+            package/android/src/main/jniLibs/x86_64/libreact_native_lexe.so \
+            package/ReactNativeLexeFramework.xcframework/Info.plist \
+            package/ReactNativeLexeFramework.xcframework/ios-arm64/libreact_native_lexe.a \
+            package/ReactNativeLexeFramework.xcframework/ios-arm64-simulator/libreact_native_lexe.a \
+            package/cpp/generated/react_native_lexe.cpp \
+            package/LniLexe.podspec; do
+            grep -qxF "$path" contents.txt || { echo "::error::$tarball is missing $path"; exit 1; }
+          done
+          if grep -E '^package/(rust|example)/' contents.txt; then
+            echo "::error::$tarball includes Rust sources or the example app"
+            exit 1
+          fi
+          rm contents.txt
+          sha256sum "$tarball" | tee SHA256SUMS
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: react-native-lexe-package
+          path: release/
+          if-no-files-found: error
+
+  publish:
+    name: Stage on npm
+    if: startsWith(github.ref, 'refs/tags/react-native-lni-lexe-v') && github.event_name == 'push'
+    needs: package
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    # npm trusts only this workflow in this environment (trusted publishing),
+    # and the environment waits for a maintainer's approval.
+    environment: npm-publish
+    permissions:
+      contents: write
+      id-token: write
+    steps:
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24'
+          registry-url: 'https://registry.npmjs.org'
+      # Trusted publishing needs npm 11.5.1 or later.
+      - name: Install npm with trusted publishing support
+        run: npm install -g npm@11.21.3
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: react-native-lexe-package
+          path: release
+      - name: Check the tarball against the tag
+        id: release
+        working-directory: release
+        env:
+          RELEASE_TAG: ${{ github.ref_name }}
+        run: |
+          sha256sum --check SHA256SUMS
+          tarball="./$(ls -- *.tgz)"
+          manifest="$(tar -xzOf "$tarball" package/package.json)"
+          name="$(node -p 'JSON.parse(process.argv[1]).name' "$manifest")"
+          version="$(node -p 'JSON.parse(process.argv[1]).version' "$manifest")"
+          if [ "$name" != "@sunnyln/react-native-lni-lexe" ] || [ "$RELEASE_TAG" != "react-native-lni-lexe-v$version" ]; then
+            echo "::error::$tarball holds $name@$version, which tag $RELEASE_TAG does not name."
+            exit 1
+          fi
+          if [[ "$version" == *-* ]]; then dist_tag=next; prerelease=true; else dist_tag=latest; prerelease=false; fi
+          {
+            echo "tarball=$tarball"
+            echo "spec=$name@$version"
+            echo "dist-tag=$dist_tag"
+            echo "prerelease=$prerelease"
+          } >> "$GITHUB_OUTPUT"
+      - name: Stage the tested tarball on npm
+        working-directory: release
+        env:
+          TARBALL: ${{ steps.release.outputs.tarball }}
+          SPEC: ${{ steps.release.outputs.spec }}
+          NPM_DIST_TAG: ${{ steps.release.outputs.dist-tag }}
+        # Staged publishing: this job uploads the version, but npm does not
+        # make it installable until a maintainer approves it with 2FA. The
+        # trusted publisher is set to allow staging only, so a stolen workflow
+        # run cannot publish on its own. Authenticates through GitHub OIDC; no
+        # npm token is stored. The tarball path keeps its leading ./ because
+        # npm 11 reads x.tgz without it as a GitHub owner/repo shorthand.
+        run: |
+          if npm view "$SPEC" version >/dev/null 2>&1; then
+            echo "$SPEC is already published, skipping"
+            exit 0
+          fi
+          npm stage publish "$TARBALL" --ignore-scripts --access public --provenance --tag "$NPM_DIST_TAG"
+          {
+            echo "### $SPEC is staged on npm"
+            echo
+            echo "It is not installable until a maintainer approves it with 2FA, on the package's page on npmjs.com or with:"
+            echo
+            echo '```sh'
+            echo "npm stage list ${SPEC%@*}"
+            echo 'npm stage approve <stage-id>'
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+      # softprops/action-gh-release@v2
+      - uses: softprops/action-gh-release@a06a81a03ee405af7f2048a818ed3f03bbf83c7b
+        with:
+          files: |
+            release/*.tgz
+            release/SHA256SUMS
+          generate_release_notes: true
+          prerelease: ${{ steps.release.outputs.prerelease == 'true' }}

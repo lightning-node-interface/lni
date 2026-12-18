@@ -132,24 +132,51 @@ The scoped npm name is intentionally separate from the internal native identity.
 ## Publishing
 
 The package version is declared in `package.json` and is currently `0.2.27`.
-For a local release, authenticate with npm and inspect the tarball before
-publishing:
+GitHub Actions builds and publishes it
+(`.github/workflows/build-react-native-lexe.yml`):
+
+1. Bump `version` in `package.json` and merge the change. An npm version can
+   only be published once.
+2. Push a tag that names the version:
+
+   ```sh
+   git tag react-native-lni-lexe-v0.2.27
+   git push origin react-native-lni-lexe-v0.2.27
+   ```
+
+3. The workflow builds the Android libraries on Linux and the iOS framework on
+   macOS, checks that the regenerated bindings match the committed ones, runs
+   the lint, type and unit checks, and packs the tarball.
+4. The publish job waits in the `npm-publish` environment until a maintainer
+   approves it. It then stages the tested tarball on npm with provenance and
+   attaches it to a GitHub release.
+5. A maintainer approves the staged version with 2FA, on the package's page on
+   npmjs.com or with `npm stage list @sunnyln/react-native-lni-lexe` and
+   `npm stage approve <stage-id>`. Only then can anyone install it.
+
+npm accepts the upload through trusted publishing (GitHub OIDC), so the
+repository stores no npm token. A maintainer sets this up once in the
+package's npm settings: a trusted publisher with repository
+`lightning-node-interface/lni`, workflow `build-react-native-lexe.yml` and
+environment `npm-publish`, with "Allow npm publish" left off so the workflow
+can only stage. Only tags matching `react-native-lni-lexe-v*` may deploy to
+that environment. A version with a pre-release suffix, such as
+`0.2.28-rc.1`, is published under the `next` dist-tag instead of `latest`.
+
+Pull requests that touch the package or `crates/lni` run the same build and
+checks without publishing.
+
+To build the tarball on a Mac instead, for example to test it in an app
+before tagging:
 
 ```sh
 cd bindings/react-native-lexe
-npm login
-npm whoami
 corepack yarn install --immutable
-corepack yarn release:dry-run
 corepack yarn release:pack
-corepack yarn release:public
 ```
 
 `release:pack` creates `sunnyln-react-native-lni-lexe-0.2.27.tgz` in this
 directory.
-`release:public` repeats the native build and validation before running
-`npm publish --access public`. An npm version can only be published once, so
-bump `package.json` before the next release.
 
 ## License
 
