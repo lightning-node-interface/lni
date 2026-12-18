@@ -1825,7 +1825,14 @@ const FfiConverterTypeTransaction = (() => {
 // Error type: LexeError
 export enum LexeError_Tags {
   Lni = 'Lni',
+  Nwc = 'Nwc',
+  Network = 'Network',
+  InvalidInput = 'InvalidInput',
 }
+/**
+ * Keeps LNI's error variant across the bridge, so JavaScript gets the NWC
+ * code or the network failure as fields instead of parsing the message.
+ */
 export const LexeError = (() => {
   type Lni__interface = {
     tag: LexeError_Tags.Lni;
@@ -1860,6 +1867,105 @@ export const LexeError = (() => {
     }
   }
 
+  type Nwc__interface = {
+    tag: LexeError_Tags.Nwc;
+    inner: Readonly<{ code: string; message: string }>;
+  };
+  class Nwc_ extends UniffiError implements Nwc__interface {
+    /**
+     * @private
+     * This field is private and should not be used, use `tag` instead.
+     */
+    readonly [uniffiTypeNameSymbol] = 'LexeError';
+    readonly tag = LexeError_Tags.Nwc;
+    readonly inner: Readonly<{ code: string; message: string }>;
+    constructor(inner: { code: string; message: string }) {
+      super('LexeError', 'Nwc');
+
+      this.inner = Object.freeze(inner);
+    }
+    static new(inner: { code: string; message: string }): Nwc_ {
+      return new Nwc_(inner);
+    }
+
+    static instanceOf(obj: any): obj is Nwc_ {
+      return obj.tag === LexeError_Tags.Nwc;
+    }
+    static hasInner(obj: any): obj is Nwc_ {
+      return Nwc_.instanceOf(obj);
+    }
+
+    static getInner(obj: Nwc_): Readonly<{ code: string; message: string }> {
+      return obj.inner;
+    }
+  }
+
+  type Network__interface = {
+    tag: LexeError_Tags.Network;
+    inner: Readonly<{ message: string }>;
+  };
+  class Network_ extends UniffiError implements Network__interface {
+    /**
+     * @private
+     * This field is private and should not be used, use `tag` instead.
+     */
+    readonly [uniffiTypeNameSymbol] = 'LexeError';
+    readonly tag = LexeError_Tags.Network;
+    readonly inner: Readonly<{ message: string }>;
+    constructor(inner: { message: string }) {
+      super('LexeError', 'Network');
+
+      this.inner = Object.freeze(inner);
+    }
+    static new(inner: { message: string }): Network_ {
+      return new Network_(inner);
+    }
+
+    static instanceOf(obj: any): obj is Network_ {
+      return obj.tag === LexeError_Tags.Network;
+    }
+    static hasInner(obj: any): obj is Network_ {
+      return Network_.instanceOf(obj);
+    }
+
+    static getInner(obj: Network_): Readonly<{ message: string }> {
+      return obj.inner;
+    }
+  }
+
+  type InvalidInput__interface = {
+    tag: LexeError_Tags.InvalidInput;
+    inner: Readonly<{ message: string }>;
+  };
+  class InvalidInput_ extends UniffiError implements InvalidInput__interface {
+    /**
+     * @private
+     * This field is private and should not be used, use `tag` instead.
+     */
+    readonly [uniffiTypeNameSymbol] = 'LexeError';
+    readonly tag = LexeError_Tags.InvalidInput;
+    readonly inner: Readonly<{ message: string }>;
+    constructor(inner: { message: string }) {
+      super('LexeError', 'InvalidInput');
+
+      this.inner = Object.freeze(inner);
+    }
+    static new(inner: { message: string }): InvalidInput_ {
+      return new InvalidInput_(inner);
+    }
+
+    static instanceOf(obj: any): obj is InvalidInput_ {
+      return obj.tag === LexeError_Tags.InvalidInput;
+    }
+    static hasInner(obj: any): obj is InvalidInput_ {
+      return InvalidInput_.instanceOf(obj);
+    }
+
+    static getInner(obj: InvalidInput_): Readonly<{ message: string }> {
+      return obj.inner;
+    }
+  }
+
   function instanceOf(obj: any): obj is LexeError {
     return obj[uniffiTypeNameSymbol] === 'LexeError';
   }
@@ -1867,9 +1973,18 @@ export const LexeError = (() => {
   return Object.freeze({
     instanceOf,
     Lni: Lni_,
+    Nwc: Nwc_,
+    Network: Network_,
+    InvalidInput: InvalidInput_,
   });
 })();
-export type LexeError = InstanceType<(typeof LexeError)['Lni']>;
+/**
+ * Keeps LNI's error variant across the bridge, so JavaScript gets the NWC
+ * code or the network failure as fields instead of parsing the message.
+ */
+export type LexeError = InstanceType<
+  (typeof LexeError)['Lni' | 'Nwc' | 'Network' | 'InvalidInput']
+>;
 
 // FfiConverter for enum LexeError
 const FfiConverterTypeLexeError = (() => {
@@ -1880,6 +1995,19 @@ const FfiConverterTypeLexeError = (() => {
       switch (ordinalConverter.read(from)) {
         case 1:
           return new LexeError.Lni({ message: FfiConverterString.read(from) });
+        case 2:
+          return new LexeError.Nwc({
+            code: FfiConverterString.read(from),
+            message: FfiConverterString.read(from),
+          });
+        case 3:
+          return new LexeError.Network({
+            message: FfiConverterString.read(from),
+          });
+        case 4:
+          return new LexeError.InvalidInput({
+            message: FfiConverterString.read(from),
+          });
         default:
           throw new UniffiInternalError.UnexpectedEnumCase();
       }
@@ -1888,6 +2016,25 @@ const FfiConverterTypeLexeError = (() => {
       switch (value.tag) {
         case LexeError_Tags.Lni: {
           ordinalConverter.write(1, into);
+          const inner = value.inner;
+          FfiConverterString.write(inner.message, into);
+          return;
+        }
+        case LexeError_Tags.Nwc: {
+          ordinalConverter.write(2, into);
+          const inner = value.inner;
+          FfiConverterString.write(inner.code, into);
+          FfiConverterString.write(inner.message, into);
+          return;
+        }
+        case LexeError_Tags.Network: {
+          ordinalConverter.write(3, into);
+          const inner = value.inner;
+          FfiConverterString.write(inner.message, into);
+          return;
+        }
+        case LexeError_Tags.InvalidInput: {
+          ordinalConverter.write(4, into);
           const inner = value.inner;
           FfiConverterString.write(inner.message, into);
           return;
@@ -1902,6 +2049,25 @@ const FfiConverterTypeLexeError = (() => {
         case LexeError_Tags.Lni: {
           const inner = value.inner;
           let size = ordinalConverter.allocationSize(1);
+          size += FfiConverterString.allocationSize(inner.message);
+          return size;
+        }
+        case LexeError_Tags.Nwc: {
+          const inner = value.inner;
+          let size = ordinalConverter.allocationSize(2);
+          size += FfiConverterString.allocationSize(inner.code);
+          size += FfiConverterString.allocationSize(inner.message);
+          return size;
+        }
+        case LexeError_Tags.Network: {
+          const inner = value.inner;
+          let size = ordinalConverter.allocationSize(3);
+          size += FfiConverterString.allocationSize(inner.message);
+          return size;
+        }
+        case LexeError_Tags.InvalidInput: {
+          const inner = value.inner;
+          let size = ordinalConverter.allocationSize(4);
           size += FfiConverterString.allocationSize(inner.message);
           return size;
         }

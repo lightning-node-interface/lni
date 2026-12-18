@@ -3,16 +3,29 @@ pub use connect::{LexeConnectOptions, LexeConnectResponse, LexeConnectSession};
 
 use std::sync::Arc;
 
+/// Keeps LNI's error variant across the bridge, so JavaScript gets the NWC
+/// code or the network failure as fields instead of parsing the message.
 #[derive(Debug, thiserror::Error, uniffi::Error)]
 pub enum LexeError {
     #[error("{message}")]
     Lni { message: String },
+    #[error("{message}")]
+    Nwc { code: String, message: String },
+    #[error("{message}")]
+    Network { message: String },
+    #[error("{message}")]
+    InvalidInput { message: String },
 }
 
 impl From<lni::ApiError> for LexeError {
     fn from(error: lni::ApiError) -> Self {
-        Self::Lni {
-            message: error.to_string(),
+        match error {
+            lni::ApiError::Nwc { code, message } => Self::Nwc { code, message },
+            lni::ApiError::NetworkError(message) => Self::Network { message },
+            lni::ApiError::InvalidInput(message) => Self::InvalidInput { message },
+            error => Self::Lni {
+                message: error.to_string(),
+            },
         }
     }
 }

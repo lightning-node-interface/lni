@@ -248,3 +248,32 @@ Speed implementation checklist:
 2. Add a Speed error parser that preserves native status, code, message, and any request id.
 3. Make `payInvoice` inspect `/send` status and avoid returning success for `failed` or pending statuses.
 4. Normalize lookup no-match errors to `NOT_FOUND` and unsupported methods to `NOT_IMPLEMENTED`.
+
+## Lexe
+
+Lexe is a Rust SDK, not an HTTP API. `crates/lni/lexe/error.rs` reads the typed reply inside the SDK's `anyhow` error (from the user node, or from Lexe's gateway and backend, which share the error codes below 100) and keeps Lexe's own message. Tests in `crates/lni/lexe/error/connection_tests.rs` send real requests through the SDK's TLS and HTTP client to a local stand-in node.
+
+| Lexe signal | Operation(s) | Normalized result | Confidence | Notes |
+| --- | --- | --- | --- | --- |
+| `Command` reply, "Insufficient balance: …" | `pay_invoice`, `pay_offer` | `INSUFFICIENT_BALANCE` | Live-confirmed | The message says how much the wallet can send. |
+| `Command`, `General` or `Rejection` reply with another reason | any | Shared message rules (`PAYMENT_FAILED`, …), otherwise `OTHER` | Source-confirmed | The node puts the reason only in the message. |
+| `AtCapacity` reply | any | `RATE_LIMITED` | Source-confirmed | Load shedding; retry later. |
+| Other reply kinds | any | NWC code for the kind's HTTP status (`UNAUTHORIZED`, `RESTRICTED`, `NOT_FOUND`, `INTERNAL`) | Source-confirmed | |
+| TLS alert `HandshakeFailure` | any | `UNAUTHORIZED` | Reproduced | The node rejected a revoked, expired or unknown client certificate. Its reason stays on the server. |
+| "Client credentials are out of date" | wallet setup | `UNAUTHORIZED` | Source-confirmed | The SDK rejects credentials from an older wallet app. |
+| `Connect` or `Timeout` | any except payments | `NetworkError` | Reproduced | |
+
+Payments use stricter rules, because a failure that may have been sent invites a second payment:
+
+| Lexe signal during `pay_invoice` / `pay_offer` | Normalized result |
+| --- | --- |
+| Credential rejected | `UNAUTHORIZED`; nothing was sent |
+| Connection never opened | `ApiError::Api` saying the payment was not sent. Not `NetworkError`, which callers read as an unknown outcome |
+| Refusal kinds: `Command`, `Rejection`, `AtCapacity`, auth, scope, `NotFound`, `Building`, `Wrong*` | As in the table above |
+| `Server` (including the node's handler timeout), `General`, `Provision`, `Proxy`, `Timeout`, `Decode`, `UnknownReqwest`, unknown codes | `PAYMENT_INDETERMINATE` |
+| Any error after Lexe accepted the payment | `PAYMENT_INDETERMINATE` |
+| A completed payment without a hash or preimage | `PAYMENT_INDETERMINATE` |
+
+A `PAYMENT_INDETERMINATE` message says how to find the payment: by the invoice's payment hash, or for an offer by its Lexe payment id (`fs_…`), which `lookup_invoice` and `list_transactions` accept as `search`. A `search` that is a whole Lexe payment id matches that payment only, never another payment whose text contains it. `pay_offer` rejects a payer note longer than 200 characters or 512 UTF-8 bytes as `InvalidInput` before calling Lexe, and sends an empty note as none.
+
+Assumption to confirm with Lexe: the node answers a payment request with `Command` only when it did not start the payment.

@@ -1,4 +1,4 @@
-import { LniError } from '@sunnyln/lni';
+import { LniError, NwcError } from '@sunnyln/lni';
 import type { LightningNode, OnchainPayments } from '@sunnyln/lni';
 import { describe, expect, it, vi } from 'vitest';
 
@@ -322,6 +322,75 @@ describe('LexeLniNode', () => {
       })
     );
   });
+
+  it.each([
+    [
+      'an NWC code',
+      {
+        tag: 'Nwc',
+        inner: {
+          code: 'INSUFFICIENT_BALANCE',
+          message:
+            'Insufficient balance: Tried to pay 5000 sats, but the maximum amount you can send is 1200 sats.',
+        },
+      },
+      {
+        code: 'NwcError',
+        nwcCode: 'INSUFFICIENT_BALANCE',
+        provider: 'lexe',
+        message:
+          'Insufficient balance: Tried to pay 5000 sats, but the maximum amount you can send is 1200 sats.',
+      },
+    ],
+    [
+      'a network failure',
+      {
+        tag: 'Network',
+        inner: { message: 'Failed to pay Lexe invoice: connection refused' },
+      },
+      {
+        code: 'NetworkError',
+        message: 'Failed to pay Lexe invoice: connection refused',
+      },
+    ],
+    [
+      'invalid input',
+      {
+        tag: 'InvalidInput',
+        inner: { message: 'Invalid BOLT 11 invoice: bad checksum' },
+      },
+      {
+        code: 'InvalidInput',
+        message: 'Invalid BOLT 11 invoice: bad checksum',
+      },
+    ],
+  ])(
+    'keeps %s from the native error variant',
+    async (_, nativeError, expected) => {
+      const node = makeNode(
+        makeNativeNode({
+          payInvoice: vi.fn(async () => {
+            throw nativeError;
+          }),
+        })
+      );
+
+      const error = await node
+        .payInvoice({ invoice: 'test-invoice' })
+        .then(() => undefined)
+        .catch((cause: unknown) => cause);
+
+      expect(error).toBeInstanceOf(
+        expected.code === 'NwcError' ? NwcError : LniError
+      );
+      expect(error).toEqual(expect.objectContaining(expected));
+      // An NwcError with an uncoded cause reads as an unreadable reply in the
+      // app, which would make a Lexe rejection look like an unknown outcome.
+      expect(error instanceof Error ? error.cause : undefined).toBe(
+        expected.code === 'NwcError' ? undefined : nativeError
+      );
+    }
+  );
 
   it('destroys the native node only once', () => {
     const uniffiDestroy = vi.fn();

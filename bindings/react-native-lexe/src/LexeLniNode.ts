@@ -1,4 +1,4 @@
-import { InvoiceType, LniError } from '@sunnyln/lni';
+import { InvoiceType, LniError, NwcError } from '@sunnyln/lni';
 import type {
   CreateInvoiceParams,
   CreateOfferParams,
@@ -433,30 +433,58 @@ function fromNativeOnchain(
   };
 }
 
-function nestedErrorMessage(error: unknown): string | undefined {
+/** The variant and fields of a native `LexeError`, read without trusting it. */
+function nativeErrorDetails(error: unknown): {
+  tag?: string;
+  code?: string;
+  message?: string;
+} {
   if (typeof error !== 'object' || error === null || !('inner' in error)) {
-    return undefined;
+    return {};
   }
   const inner = error.inner;
-  if (typeof inner !== 'object' || inner === null || !('message' in inner)) {
-    return undefined;
+  if (typeof inner !== 'object' || inner === null) {
+    return {};
   }
-  return typeof inner.message === 'string' && inner.message.length > 0
-    ? inner.message
-    : undefined;
+  const field = (value: unknown) =>
+    typeof value === 'string' && value.length > 0 ? value : undefined;
+  return {
+    tag: 'tag' in error ? field(error.tag) : undefined,
+    code: 'code' in inner ? field(inner.code) : undefined,
+    message: 'message' in inner ? field(inner.message) : undefined,
+  };
 }
 
+/**
+ * Rebuilds LNI's error from the native `LexeError` variant, so callers branch
+ * on `code` and `nwcCode` (such as INSUFFICIENT_BALANCE) instead of the text.
+ */
 function toLniError(error: unknown): LniError {
   if (error instanceof LniError) {
     return error;
   }
 
+  const details = nativeErrorDetails(error);
   const message =
-    nestedErrorMessage(error) ??
+    details.message ??
     (error instanceof Error && error.message.length > 0
       ? error.message
       : 'Unknown Lexe error');
-  return new LniError('Api', message, { cause: error });
+  switch (details.tag) {
+    case 'Nwc':
+      // No `cause`: the code and message are already copied, and callers
+      // read an NwcError wrapping an uncoded cause as an unreadable reply,
+      // which would turn every Lexe rejection into an unknown outcome.
+      return details.code
+        ? new NwcError(details.code, message, { provider: 'lexe' })
+        : new LniError('Api', message, { cause: error });
+    case 'Network':
+      return new LniError('NetworkError', message, { cause: error });
+    case 'InvalidInput':
+      return new LniError('InvalidInput', message, { cause: error });
+    default:
+      return new LniError('Api', message, { cause: error });
+  }
 }
 
 /** Adapts the native Lexe binding to the shared `LightningNode` interface. */
