@@ -104,6 +104,33 @@ dependency of this package.
 Keep client credentials and returned payment preimages in secure app storage.
 Do not include them in source control or production logs.
 
+## RFC 9497 OPRF helpers
+
+`oprfBlind` and `oprfFinalize` are the client side of the
+[RFC 9497](https://www.rfc-editor.org/rfc/rfc9497.html) OPRF in base mode with
+the ristretto255-SHA512 suite. They are independent of the Lexe wallet and need
+no node or credentials.
+
+```ts
+import { oprfBlind, oprfFinalize } from '@sunnyln/react-native-lni-lexe';
+
+const blinded = await oprfBlind(inputs); // ArrayBuffer[], up to 65535 bytes each
+const evaluated = await evaluateOnServer(blinded.map((item) => item.blinded));
+const outputs = await oprfFinalize(
+  inputs.map((input, i) => ({
+    input,
+    blind: blinded[i].blind,
+    evaluated: evaluated[i],
+  }))
+); // 64 bytes each, in order
+```
+
+Never send, log or store `blind`: together with `blinded` it lets anyone test
+guesses of the input. A malformed item rejects its whole batch with an
+`OprfError` that carries the item's `index`. Batches run on a background thread
+and cannot be interrupted, so split large jobs into chunks. Base mode does not
+prove which key the server used.
+
 ## Building the bindings
 
 The npm package contains prebuilt Rust libraries, but those binaries are not

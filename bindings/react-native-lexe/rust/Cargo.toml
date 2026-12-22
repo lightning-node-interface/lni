@@ -10,7 +10,11 @@ name = "react_native_lexe"
 crate-type = ["staticlib", "cdylib", "lib"]
 
 [dependencies]
+curve25519-dalek = { version = "5", default-features = false, features = ["alloc", "zeroize"] }
+getrandom = "0.3"
 lni = { path = "../../../crates/lni", default-features = false, features = ["rustls-tls"] }
+sha2 = { version = "0.11", default-features = false }
 thiserror = "2"
 tokio = { version = "1", features = ["rt-multi-thread"] }
 uniffi = { version = "0.31.0", features = ["tokio"] }
+zeroize = "1"

@@ -4454,10 +4454,14 @@ dependencies = [
 name = "react-native-lni-lexe"
 version = "0.1.0"
 dependencies = [
+ "curve25519-dalek",
+ "getrandom 0.3.4",
  "lni",
+ "sha2 0.11.0",
  "thiserror 2.0.17",
  "tokio",
  "uniffi 0.31.2",
+ "zeroize",
 ]
 
 [[package]]

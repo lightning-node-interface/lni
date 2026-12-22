@@ -58,6 +58,107 @@ const uniffiIsDebug =
 
 // Public interface members begin here.
 
+/**
+ * Blinds each input with a fresh random scalar. Results keep the input order.
+ */
+export async function oprfBlind(
+  inputs: Array<ArrayBuffer>,
+  asyncOpts_?: { signal: AbortSignal }
+): Promise<Array<OprfBlinded>> /*throws*/ {
+  const __stack = uniffiIsDebug ? new Error().stack : undefined;
+  try {
+    return await uniffiRustCallAsync(
+      /*rustCaller:*/ uniffiCaller,
+      /*rustFutureFunc:*/ () => {
+        return nativeModule().ubrn_uniffi_react_native_lexe_fn_func_oprf_blind(
+          FfiConverterSequenceBytes.lower(
+            inputs,
+            nativeModule().rustbuffer_alloc
+          )
+        );
+      },
+      /*pollFunc:*/ nativeModule()
+        .ubrn_ffi_react_native_lexe_rust_future_poll_rust_buffer,
+      /*cancelFunc:*/ nativeModule()
+        .ubrn_ffi_react_native_lexe_rust_future_cancel_rust_buffer,
+      /*completeFunc:*/ nativeModule()
+        .ubrn_ffi_react_native_lexe_rust_future_complete_rust_buffer,
+      /*freeFunc:*/ nativeModule()
+        .ubrn_ffi_react_native_lexe_rust_future_free_rust_buffer,
+      // Async returns always go through the JS-side converter: the
+      // FFI symbol returns the future handle (u64), and the user-level
+      // RustBuffer comes back via the shared `rust_future_complete_*`
+      // export. The bytes the runtime hands back must be deserialized
+      // here using the per-callable return-type converter.
+      /*liftFunc:*/ FfiConverterSequenceTypeOprfBlinded.lift.bind(
+        FfiConverterSequenceTypeOprfBlinded
+      ),
+      /*liftString:*/ FfiConverterString.lift.bind(FfiConverterString),
+      /*asyncOpts:*/ asyncOpts_,
+      /*errorHandler:*/ FfiConverterTypeOprfError.lift.bind(
+        FfiConverterTypeOprfError
+      )
+    );
+  } catch (__error: any) {
+    if (uniffiIsDebug && __error instanceof Error) {
+      __error.stack = __stack;
+    }
+    throw __error;
+  }
+}
+
+/**
+ * Unblinds each evaluation and returns the 64-byte OPRF outputs in order.
+ *
+ * Base mode has no proof, so a server that evaluated with a different key
+ * yields a different output rather than an error.
+ */
+export async function oprfFinalize(
+  items: Array<OprfFinalizeItem>,
+  asyncOpts_?: { signal: AbortSignal }
+): Promise<Array<ArrayBuffer>> /*throws*/ {
+  const __stack = uniffiIsDebug ? new Error().stack : undefined;
+  try {
+    return await uniffiRustCallAsync(
+      /*rustCaller:*/ uniffiCaller,
+      /*rustFutureFunc:*/ () => {
+        return nativeModule().ubrn_uniffi_react_native_lexe_fn_func_oprf_finalize(
+          FfiConverterSequenceTypeOprfFinalizeItem.lower(
+            items,
+            nativeModule().rustbuffer_alloc
+          )
+        );
+      },
+      /*pollFunc:*/ nativeModule()
+        .ubrn_ffi_react_native_lexe_rust_future_poll_rust_buffer,
+      /*cancelFunc:*/ nativeModule()
+        .ubrn_ffi_react_native_lexe_rust_future_cancel_rust_buffer,
+      /*completeFunc:*/ nativeModule()
+        .ubrn_ffi_react_native_lexe_rust_future_complete_rust_buffer,
+      /*freeFunc:*/ nativeModule()
+        .ubrn_ffi_react_native_lexe_rust_future_free_rust_buffer,
+      // Async returns always go through the JS-side converter: the
+      // FFI symbol returns the future handle (u64), and the user-level
+      // RustBuffer comes back via the shared `rust_future_complete_*`
+      // export. The bytes the runtime hands back must be deserialized
+      // here using the per-callable return-type converter.
+      /*liftFunc:*/ FfiConverterSequenceBytes.lift.bind(
+        FfiConverterSequenceBytes
+      ),
+      /*liftString:*/ FfiConverterString.lift.bind(FfiConverterString),
+      /*asyncOpts:*/ asyncOpts_,
+      /*errorHandler:*/ FfiConverterTypeOprfError.lift.bind(
+        FfiConverterTypeOprfError
+      )
+    );
+  } catch (__error: any) {
+    if (uniffiIsDebug && __error instanceof Error) {
+      __error.stack = __stack;
+    }
+    throw __error;
+  }
+}
+
 // Hermes (React Native ≥ 0.74) ships TextEncoder and encodeInto, but not
 // TextDecoder. For single-string decode (bytesToString), we polyfill via the
 // C++ string_from_buffer helper using a duck-typed object matching the
@@ -1290,6 +1391,119 @@ const FfiConverterTypeOnchainTransaction = (() => {
   return new FFIConverter();
 })();
 
+/**
+ * A blinded input. Send only `blinded` to the server.
+ */
+export type OprfBlinded = {
+  /**
+   * Secret scalar, 32 bytes. Anyone holding it and `blinded` can test
+   * guesses of the input. Pass it to `oprf_finalize`, then drop it.
+   */
+  blind: ArrayBuffer;
+  /**
+   * Serialized element for the server to evaluate, 32 bytes.
+   */
+  blinded: ArrayBuffer;
+};
+
+/**
+ * Generated factory for {@link OprfBlinded} record objects.
+ */
+export const OprfBlinded = (() => {
+  const defaults = () => ({});
+  const create = (() => {
+    return uniffiCreateRecord<OprfBlinded, ReturnType<typeof defaults>>(
+      defaults
+    );
+  })();
+  return Object.freeze({
+    create,
+    new: create,
+    defaults: () => Object.freeze(defaults()) as Partial<OprfBlinded>,
+  });
+})();
+
+const FfiConverterTypeOprfBlinded = (() => {
+  type TypeName = OprfBlinded;
+  class FFIConverter extends AbstractFfiConverterByteArray<TypeName> {
+    read(from: RustBuffer): TypeName {
+      return {
+        blind: FfiConverterArrayBuffer.read(from),
+        blinded: FfiConverterArrayBuffer.read(from),
+      };
+    }
+    write(value: TypeName, into: RustBuffer): void {
+      FfiConverterArrayBuffer.write(value.blind, into);
+      FfiConverterArrayBuffer.write(value.blinded, into);
+    }
+    allocationSize(value: TypeName): number {
+      return (
+        FfiConverterArrayBuffer.allocationSize(value.blind) +
+        FfiConverterArrayBuffer.allocationSize(value.blinded)
+      );
+    }
+  }
+  return new FFIConverter();
+})();
+
+export type OprfFinalizeItem = {
+  /**
+   * The input that was blinded.
+   */
+  input: ArrayBuffer;
+  /**
+   * The secret `blind` returned with it.
+   */
+  blind: ArrayBuffer;
+  /**
+   * The server's evaluation of the matching `blinded` element.
+   */
+  evaluated: ArrayBuffer;
+};
+
+/**
+ * Generated factory for {@link OprfFinalizeItem} record objects.
+ */
+export const OprfFinalizeItem = (() => {
+  const defaults = () => ({});
+  const create = (() => {
+    return uniffiCreateRecord<OprfFinalizeItem, ReturnType<typeof defaults>>(
+      defaults
+    );
+  })();
+  return Object.freeze({
+    create,
+    new: create,
+    defaults: () => Object.freeze(defaults()) as Partial<OprfFinalizeItem>,
+  });
+})();
+
+const FfiConverterTypeOprfFinalizeItem = (() => {
+  type TypeName = OprfFinalizeItem;
+  class FFIConverter extends AbstractFfiConverterByteArray<TypeName> {
+    read(from: RustBuffer): TypeName {
+      return {
+        input: FfiConverterArrayBuffer.read(from),
+        blind: FfiConverterArrayBuffer.read(from),
+        evaluated: FfiConverterArrayBuffer.read(from),
+      };
+    }
+    write(value: TypeName, into: RustBuffer): void {
+      FfiConverterArrayBuffer.write(value.input, into);
+      FfiConverterArrayBuffer.write(value.blind, into);
+      FfiConverterArrayBuffer.write(value.evaluated, into);
+    }
+    allocationSize(value: TypeName): number {
+      return (
+        FfiConverterArrayBuffer.allocationSize(value.input) +
+        FfiConverterArrayBuffer.allocationSize(value.blind) +
+        FfiConverterArrayBuffer.allocationSize(value.evaluated)
+      );
+    }
+  }
+  return new FFIConverter();
+})();
+
 export type PayInvoiceParams = {
   invoice: string;
   feeLimitMsat?: bigint;
@@ -2066,6 +2280,266 @@ const FfiConverterTypeLexeError = (() => {
           return size;
         }
         case LexeError_Tags.InvalidInput: {
+          const inner = value.inner;
+          let size = ordinalConverter.allocationSize(4);
+          size += FfiConverterString.allocationSize(inner.message);
+          return size;
+        }
+        default:
+          throw new UniffiInternalError.UnexpectedEnumCase();
+      }
+    }
+  }
+  return new FFIConverter();
+})();
+
+// Error type: OprfError
+export enum OprfError_Tags {
+  InvalidInput = 'InvalidInput',
+  InvalidBlind = 'InvalidBlind',
+  InvalidElement = 'InvalidElement',
+  Internal = 'Internal',
+}
+/**
+ * Why a batch failed. A batch fails as a whole, and `index` is the first item
+ * that was rejected.
+ */
+export const OprfError = (() => {
+  type InvalidInput__interface = {
+    tag: OprfError_Tags.InvalidInput;
+    inner: Readonly<{ index: number }>;
+  };
+  class InvalidInput_ extends UniffiError implements InvalidInput__interface {
+    /**
+     * @private
+     * This field is private and should not be used, use `tag` instead.
+     */
+    readonly [uniffiTypeNameSymbol] = 'OprfError';
+    readonly tag = OprfError_Tags.InvalidInput;
+    readonly inner: Readonly<{ index: number }>;
+    constructor(inner: { index: number }) {
+      super('OprfError', 'InvalidInput');
+
+      this.inner = Object.freeze(inner);
+    }
+    static new(inner: { index: number }): InvalidInput_ {
+      return new InvalidInput_(inner);
+    }
+
+    static instanceOf(obj: any): obj is InvalidInput_ {
+      return obj.tag === OprfError_Tags.InvalidInput;
+    }
+    static hasInner(obj: any): obj is InvalidInput_ {
+      return InvalidInput_.instanceOf(obj);
+    }
+
+    static getInner(obj: InvalidInput_): Readonly<{ index: number }> {
+      return obj.inner;
+    }
+  }
+
+  type InvalidBlind__interface = {
+    tag: OprfError_Tags.InvalidBlind;
+    inner: Readonly<{ index: number }>;
+  };
+  class InvalidBlind_ extends UniffiError implements InvalidBlind__interface {
+    /**
+     * @private
+     * This field is private and should not be used, use `tag` instead.
+     */
+    readonly [uniffiTypeNameSymbol] = 'OprfError';
+    readonly tag = OprfError_Tags.InvalidBlind;
+    readonly inner: Readonly<{ index: number }>;
+    constructor(inner: { index: number }) {
+      super('OprfError', 'InvalidBlind');
+
+      this.inner = Object.freeze(inner);
+    }
+    static new(inner: { index: number }): InvalidBlind_ {
+      return new InvalidBlind_(inner);
+    }
+
+    static instanceOf(obj: any): obj is InvalidBlind_ {
+      return obj.tag === OprfError_Tags.InvalidBlind;
+    }
+    static hasInner(obj: any): obj is InvalidBlind_ {
+      return InvalidBlind_.instanceOf(obj);
+    }
+
+    static getInner(obj: InvalidBlind_): Readonly<{ index: number }> {
+      return obj.inner;
+    }
+  }
+
+  type InvalidElement__interface = {
+    tag: OprfError_Tags.InvalidElement;
+    inner: Readonly<{ index: number }>;
+  };
+  class InvalidElement_
+    extends UniffiError
+    implements InvalidElement__interface
+  {
+    /**
+     * @private
+     * This field is private and should not be used, use `tag` instead.
+     */
+    readonly [uniffiTypeNameSymbol] = 'OprfError';
+    readonly tag = OprfError_Tags.InvalidElement;
+    readonly inner: Readonly<{ index: number }>;
+    constructor(inner: { index: number }) {
+      super('OprfError', 'InvalidElement');
+
+      this.inner = Object.freeze(inner);
+    }
+    static new(inner: { index: number }): InvalidElement_ {
+      return new InvalidElement_(inner);
+    }
+
+    static instanceOf(obj: any): obj is InvalidElement_ {
+      return obj.tag === OprfError_Tags.InvalidElement;
+    }
+    static hasInner(obj: any): obj is InvalidElement_ {
+      return InvalidElement_.instanceOf(obj);
+    }
+
+    static getInner(obj: InvalidElement_): Readonly<{ index: number }> {
+      return obj.inner;
+    }
+  }
+
+  type Internal__interface = {
+    tag: OprfError_Tags.Internal;
+    inner: Readonly<{ message: string }>;
+  };
+  class Internal_ extends UniffiError implements Internal__interface {
+    /**
+     * @private
+     * This field is private and should not be used, use `tag` instead.
+     */
+    readonly [uniffiTypeNameSymbol] = 'OprfError';
+    readonly tag = OprfError_Tags.Internal;
+    readonly inner: Readonly<{ message: string }>;
+    constructor(inner: { message: string }) {
+      super('OprfError', 'Internal');
+
+      this.inner = Object.freeze(inner);
+    }
+    static new(inner: { message: string }): Internal_ {
+      return new Internal_(inner);
+    }
+
+    static instanceOf(obj: any): obj is Internal_ {
+      return obj.tag === OprfError_Tags.Internal;
+    }
+    static hasInner(obj: any): obj is Internal_ {
+      return Internal_.instanceOf(obj);
+    }
+
+    static getInner(obj: Internal_): Readonly<{ message: string }> {
+      return obj.inner;
+    }
+  }
+
+  function instanceOf(obj: any): obj is OprfError {
+    return obj[uniffiTypeNameSymbol] === 'OprfError';
+  }
+
+  return Object.freeze({
+    instanceOf,
+    InvalidInput: InvalidInput_,
+    InvalidBlind: InvalidBlind_,
+    InvalidElement: InvalidElement_,
+    Internal: Internal_,
+  });
+})();
+/**
+ * Why a batch failed. A batch fails as a whole, and `index` is the first item
+ * that was rejected.
+ */
+export type OprfError = InstanceType<
+  (typeof OprfError)[
+    'InvalidInput' | 'InvalidBlind' | 'InvalidElement' | 'Internal']
+>;
+
+// FfiConverter for enum OprfError
+const FfiConverterTypeOprfError = (() => {
+  const ordinalConverter = FfiConverterInt32;
+  type TypeName = OprfError;
+  class FFIConverter extends AbstractFfiConverterByteArray<TypeName> {
+    read(from: RustBuffer): TypeName {
+      switch (ordinalConverter.read(from)) {
+        case 1:
+          return new OprfError.InvalidInput({
+            index: FfiConverterUInt32.read(from),
+          });
+        case 2:
+          return new OprfError.InvalidBlind({
+            index: FfiConverterUInt32.read(from),
+          });
+        case 3:
+          return new OprfError.InvalidElement({
+            index: FfiConverterUInt32.read(from),
+          });
+        case 4:
+          return new OprfError.Internal({
+            message: FfiConverterString.read(from),
+          });
+        default:
+          throw new UniffiInternalError.UnexpectedEnumCase();
+      }
+    }
+    write(value: TypeName, into: RustBuffer): void {
+      switch (value.tag) {
+        case OprfError_Tags.InvalidInput: {
+          ordinalConverter.write(1, into);
+          const inner = value.inner;
+          FfiConverterUInt32.write(inner.index, into);
+          return;
+        }
+        case OprfError_Tags.InvalidBlind: {
+          ordinalConverter.write(2, into);
+          const inner = value.inner;
+          FfiConverterUInt32.write(inner.index, into);
+          return;
+        }
+        case OprfError_Tags.InvalidElement: {
+          ordinalConverter.write(3, into);
+          const inner = value.inner;
+          FfiConverterUInt32.write(inner.index, into);
+          return;
+        }
+        case OprfError_Tags.Internal: {
+          ordinalConverter.write(4, into);
+          const inner = value.inner;
+          FfiConverterString.write(inner.message, into);
+          return;
+        }
+        default:
+          // Throwing from here means that OprfError_Tags hasn't matched an ordinal.
+          throw new UniffiInternalError.UnexpectedEnumCase();
+      }
+    }
+    allocationSize(value: TypeName): number {
+      switch (value.tag) {
+        case OprfError_Tags.InvalidInput: {
+          const inner = value.inner;
+          let size = ordinalConverter.allocationSize(1);
+          size += FfiConverterUInt32.allocationSize(inner.index);
+          return size;
+        }
+        case OprfError_Tags.InvalidBlind: {
+          const inner = value.inner;
+          let size = ordinalConverter.allocationSize(2);
+          size += FfiConverterUInt32.allocationSize(inner.index);
+          return size;
+        }
+        case OprfError_Tags.InvalidElement: {
+          const inner = value.inner;
+          let size = ordinalConverter.allocationSize(3);
+          size += FfiConverterUInt32.allocationSize(inner.index);
+          return size;
+        }
+        case OprfError_Tags.Internal: {
           const inner = value.inner;
           let size = ordinalConverter.allocationSize(4);
           size += FfiConverterString.allocationSize(inner.message);
@@ -3747,6 +4221,21 @@ const FfiConverterOptionalTypeTransaction = new FfiConverterOptional(
   FfiConverterTypeTransaction
 );
 
+// FfiConverter for Array<ArrayBuffer>
+const FfiConverterSequenceBytes = new FfiConverterArray(
+  FfiConverterArrayBuffer
+);
+
+// FfiConverter for Array<OprfBlinded>
+const FfiConverterSequenceTypeOprfBlinded = new FfiConverterArray(
+  FfiConverterTypeOprfBlinded
+);
+
+// FfiConverter for Array<OprfFinalizeItem>
+const FfiConverterSequenceTypeOprfFinalizeItem = new FfiConverterArray(
+  FfiConverterTypeOprfFinalizeItem
+);
+
 /**
  * This should be called before anything else.
  *
@@ -3767,6 +4256,22 @@ function uniffiEnsureInitialized() {
     throw new UniffiInternalError.ContractVersionMismatch(
       scaffoldingContractVersion,
       bindingsContractVersion
+    );
+  }
+  if (
+    nativeModule().ubrn_uniffi_react_native_lexe_checksum_func_oprf_blind() !==
+    17997
+  ) {
+    throw new UniffiInternalError.ApiChecksumMismatch(
+      'uniffi_react_native_lexe_checksum_func_oprf_blind'
+    );
+  }
+  if (
+    nativeModule().ubrn_uniffi_react_native_lexe_checksum_func_oprf_finalize() !==
+    36445
+  ) {
+    throw new UniffiInternalError.ApiChecksumMismatch(
+      'uniffi_react_native_lexe_checksum_func_oprf_finalize'
     );
   }
   if (
@@ -4040,6 +4545,9 @@ export default Object.freeze({
     FfiConverterTypeOnchainFeePreferenceType,
     FfiConverterTypeOnchainFeeSpeed,
     FfiConverterTypeOnchainTransaction,
+    FfiConverterTypeOprfBlinded,
+    FfiConverterTypeOprfError,
+    FfiConverterTypeOprfFinalizeItem,
     FfiConverterTypePayInvoiceParams,
     FfiConverterTypePayInvoiceResponse,
     FfiConverterTypePayOnchainOptions,
