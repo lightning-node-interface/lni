@@ -10,7 +10,8 @@ name = "react_native_lexe"
 crate-type = ["staticlib", "cdylib", "lib"]
 
 [dependencies]
-curve25519-dalek = { version = "5", default-features = false, features = ["alloc", "zeroize"] }
+# 5.1 fixes RUSTSEC-2026-0620 in the AVX-512 backend.
+curve25519-dalek = { version = "5.1", default-features = false, features = ["alloc", "zeroize"] }
 getrandom = "0.3"
 lni = { path = "../../../crates/lni", default-features = false, features = ["rustls-tls"] }
 sha2 = { version = "0.11", default-features = false }
