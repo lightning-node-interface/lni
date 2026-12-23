@@ -17,9 +17,9 @@ new bridge methods.
 
 ## Requirements
 
-- React Native with Hermes and the New Architecture enabled
-- iOS 13 or newer
-- Android API 23 or newer
+- React Native 0.75 or later with Hermes and the New Architecture enabled
+- iOS 13.4 or newer with React Native 0.75, iOS 15.1 or newer from 0.76
+- Android API 23 or newer with React Native 0.75, API 24 or newer from 0.76
 - An app-writable directory for Lexe state
 
 This is a native package, so it does not run in Expo Go. Expo apps must use a

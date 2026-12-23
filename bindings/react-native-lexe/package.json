@@ -103,11 +103,11 @@
   "peerDependencies": {
     "@sunnyln/lni": "^0.2.16",
     "react": "*",
-    "react-native": "*"
+    "react-native": ">=0.75"
   },
   "dependencies": {
-    "@ubjs/core": "0.31.0-3",
-    "uniffi-bindgen-react-native": "0.31.0-3"
+    "@ubjs/core": "0.31.0-8",
+    "uniffi-bindgen-react-native": "0.31.0-8"
   },
   "workspaces": [
     "example"
