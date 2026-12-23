@@ -17,7 +17,7 @@ fn receiving_capabilities(version: lexe::semver::Version) -> LexeReceivingCapabi
 }
 
 // NodeInfo.version is required and deserialized by the released SDK.
-// https://github.com/lexe-app/lexe-public/blob/lexe-sdk-rust-v0.1.29/lexe-api-core/src/models/command.rs
+// https://github.com/lexe-app/lexe-public/blob/lexe-sdk-rust-v0.1.30/lexe-api-core/src/models/command.rs
 pub(super) async fn get_receiving_capabilities(
     wallet: &LexeWallet,
 ) -> Result<LexeReceivingCapabilities, ApiError> {
@@ -43,7 +43,7 @@ fn checked_address(address: &str, network: &str) -> Result<Address, ApiError> {
         .map_err(|_| ApiError::InvalidInput("Lexe Bitcoin address has the wrong network".into()))
 }
 
-// https://github.com/lexe-app/lexe-public/blob/lexe-sdk-rust-v0.1.29/lexe/src/wallet.rs
+// https://github.com/lexe-app/lexe-public/blob/lexe-sdk-rust-v0.1.30/lexe/src/wallet.rs
 pub(super) async fn get_exclusive_address(
     wallet: &LexeWallet,
     network: &str,

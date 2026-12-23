@@ -193,6 +193,10 @@ interface NativeModuleInterface {
   ubrn_uniffi_react_native_lexe_fn_init_callback_vtable_oninvoiceeventcallback(
     vtable: UniffiVTableCallbackInterfaceReactNativeLexeOnInvoiceEventCallback
   ): void;
+  ubrn_uniffi_react_native_lexe_fn_func_oprf_blind(inputs: Uint8Array): bigint;
+  ubrn_uniffi_react_native_lexe_fn_func_oprf_finalize(
+    items: Uint8Array
+  ): bigint;
   ubrn_uniffi_react_native_lexe_fn_constructor_lexeconnectsession_new(
     options: Uint8Array,
     uniffi_out_err: UniffiRustCallStatus
@@ -317,6 +321,8 @@ interface NativeModuleInterface {
     uniffi_out_err: UniffiRustCallStatus
   ): void;
   ubrn_ffi_react_native_lexe_uniffi_contract_version(): number;
+  ubrn_uniffi_react_native_lexe_checksum_func_oprf_blind(): number;
+  ubrn_uniffi_react_native_lexe_checksum_func_oprf_finalize(): number;
   ubrn_uniffi_react_native_lexe_checksum_constructor_lexeconnectsession_new(): number;
   ubrn_uniffi_react_native_lexe_checksum_method_lexeconnectsession_accept_body(): number;
   ubrn_uniffi_react_native_lexe_checksum_method_lexeconnectsession_accept_redirect(): number;

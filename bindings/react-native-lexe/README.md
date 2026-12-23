@@ -85,6 +85,14 @@ node.close();
 // payment contains paymentHash, preimage, and feeMsats.
 ```
 
+`payInvoice` and `payOffer` keep one request open for up to 30 seconds while the
+Lexe node waits for the payment to finish. If the app is suspended or the network
+changes in that time, the call can reject with an `LniError` whose `nwcCode` is
+`PAYMENT_INDETERMINATE` even though the payment went through. Do not pay again
+until `lookupInvoice({ paymentHash })` shows what happened to the first payment.
+For an offer, pass the payment id from the error message as `search`. Lookups need
+the `read_payments` scope.
+
 The adapter accepts the shared LNI `number` fields and safely converts them to
 the native binding's 64-bit `bigint` fields. Native response values outside
 JavaScript's safe-integer range are rejected with `LniError` instead of being
@@ -103,6 +111,37 @@ dependency of this package.
 
 Keep client credentials and returned payment preimages in secure app storage.
 Do not include them in source control or production logs.
+
+## RFC 9497 OPRF helpers
+
+`oprfBlind` and `oprfFinalize` are the client side of the
+[RFC 9497](https://www.rfc-editor.org/rfc/rfc9497.html) OPRF in base mode with
+the ristretto255-SHA512 suite. They are independent of the Lexe wallet and need
+no node or credentials.
+
+```ts
+import { oprfBlind, oprfFinalize } from '@sunnyln/react-native-lni-lexe';
+
+const blinded = await oprfBlind(inputs); // ArrayBuffer[], up to 65535 bytes each
+const evaluated = await evaluateOnServer(blinded.map((item) => item.blinded));
+const outputs = await oprfFinalize(
+  inputs.map((input, i) => ({
+    input,
+    blind: blinded[i].blind,
+    evaluated: evaluated[i],
+  }))
+); // 64 bytes each, in order
+```
+
+To pass a `Uint8Array`, use `new Uint8Array(bytes).buffer`, which copies exactly
+those bytes. `bytes.buffer` can be a larger buffer that `bytes` is only a view
+of, and an `input` with extra bytes gives a wrong output rather than an error.
+
+Never send, log or store `blind`: together with `blinded` it lets anyone test
+guesses of the input. A malformed item rejects its whole batch with an
+`OprfError` that carries the item's index in `error.inner.index`. Batches run on
+a background thread and cannot be interrupted, so split large jobs into chunks.
+Base mode does not prove which key the server used.
 
 ## Building the bindings
 
@@ -131,7 +170,7 @@ The scoped npm name is intentionally separate from the internal native identity.
 
 ## Publishing
 
-The package version is declared in `package.json` and is currently `0.2.27`.
+The package version is declared in `package.json` and is currently `0.2.28`.
 GitHub Actions builds and publishes it
 (`.github/workflows/build-react-native-lexe.yml`):
 
@@ -140,8 +179,8 @@ GitHub Actions builds and publishes it
 2. Push a tag that names the version:
 
    ```sh
-   git tag react-native-lni-lexe-v0.2.27
-   git push origin react-native-lni-lexe-v0.2.27
+   git tag react-native-lni-lexe-v0.2.28
+   git push origin react-native-lni-lexe-v0.2.28
    ```
 
 3. The workflow builds the Android libraries on Linux and the iOS framework on
@@ -161,7 +200,7 @@ package's npm settings: a trusted publisher with repository
 environment `npm-publish`, with "Allow npm publish" left off so the workflow
 can only stage. Only tags matching `react-native-lni-lexe-v*` may deploy to
 that environment. A version with a pre-release suffix, such as
-`0.2.28-rc.1`, is published under the `next` dist-tag instead of `latest`.
+`0.2.29-rc.1`, is published under the `next` dist-tag instead of `latest`.
 
 Pull requests that touch the package or `crates/lni` run the same build and
 checks without publishing.
@@ -175,7 +214,7 @@ corepack yarn install --immutable
 corepack yarn release:pack
 ```
 
-`release:pack` creates `sunnyln-react-native-lni-lexe-0.2.27.tgz` in this
+`release:pack` creates `sunnyln-react-native-lni-lexe-0.2.28.tgz` in this
 directory.
 
 ## License
@@ -307,7 +346,7 @@ info access; address allocation and the receive-only sync use receiving access.
 These calls do not request spending permissions.
 
 The native methods use the released
-[Lexe Rust SDK v0.1.29](https://github.com/lexe-app/lexe-public/blob/lexe-sdk-rust-v0.1.29/lexe/src/wallet.rs)
+[Lexe Rust SDK v0.1.30](https://github.com/lexe-app/lexe-public/blob/lexe-sdk-rust-v0.1.30/lexe/src/wallet.rs)
 through LNI's core Rust implementation. Generated TypeScript, FFI and C++ files
 must be regenerated together after changing the Rust bridge. Consumers must
 rebuild their Android/iOS native libraries and app before using these methods;

@@ -201,6 +201,10 @@ uniffi_react_native_lexe_fn_method_lexeconnectsession_connection_string(
 /*handle*/ uint64_t
 uniffi_react_native_lexe_fn_method_lexeconnectsession_poll_mailbox(
     /*handle*/ uint64_t ptr);
+/*handle*/ uint64_t
+uniffi_react_native_lexe_fn_func_oprf_blind(RustBuffer inputs);
+/*handle*/ uint64_t
+uniffi_react_native_lexe_fn_func_oprf_finalize(RustBuffer items);
 RustBuffer
 ffi_react_native_lexe_rustbuffer_alloc(uint64_t size,
                                        RustCallStatus *uniffi_out_err);
@@ -320,6 +324,8 @@ void ffi_react_native_lexe_rust_future_free_void(
     /*handle*/ uint64_t handle);
 void ffi_react_native_lexe_rust_future_complete_void(
     /*handle*/ uint64_t handle, RustCallStatus *uniffi_out_err);
+uint16_t uniffi_react_native_lexe_checksum_func_oprf_blind();
+uint16_t uniffi_react_native_lexe_checksum_func_oprf_finalize();
 uint16_t uniffi_react_native_lexe_checksum_method_lexenode_check_address();
 uint16_t uniffi_react_native_lexe_checksum_method_lexenode_create_invoice();
 uint16_t uniffi_react_native_lexe_checksum_method_lexenode_create_offer();
@@ -2930,6 +2936,28 @@ NativeReactNativeLexe::NativeReactNativeLexe(
             ->cpp_uniffi_react_native_lexe_fn_method_lexeconnectsession_poll_mailbox(
                 rt, thisVal, args, count);
       });
+  props["ubrn_uniffi_react_native_lexe_fn_func_oprf_blind"] =
+      jsi::Function::createFromHostFunction(
+          rt,
+          jsi::PropNameID::forAscii(
+              rt, "ubrn_uniffi_react_native_lexe_fn_func_oprf_blind"),
+          1,
+          [this](jsi::Runtime &rt, const jsi::Value &thisVal,
+                 const jsi::Value *args, size_t count) -> jsi::Value {
+            return this->cpp_uniffi_react_native_lexe_fn_func_oprf_blind(
+                rt, thisVal, args, count);
+          });
+  props["ubrn_uniffi_react_native_lexe_fn_func_oprf_finalize"] =
+      jsi::Function::createFromHostFunction(
+          rt,
+          jsi::PropNameID::forAscii(
+              rt, "ubrn_uniffi_react_native_lexe_fn_func_oprf_finalize"),
+          1,
+          [this](jsi::Runtime &rt, const jsi::Value &thisVal,
+                 const jsi::Value *args, size_t count) -> jsi::Value {
+            return this->cpp_uniffi_react_native_lexe_fn_func_oprf_finalize(
+                rt, thisVal, args, count);
+          });
   props["ubrn_ffi_react_native_lexe_rust_future_poll_u8"] =
       jsi::Function::createFromHostFunction(
           rt,
@@ -3460,6 +3488,29 @@ NativeReactNativeLexe::NativeReactNativeLexe(
                  const jsi::Value *args, size_t count) -> jsi::Value {
             return this->cpp_ffi_react_native_lexe_rust_future_complete_void(
                 rt, thisVal, args, count);
+          });
+  props["ubrn_uniffi_react_native_lexe_checksum_func_oprf_blind"] =
+      jsi::Function::createFromHostFunction(
+          rt,
+          jsi::PropNameID::forAscii(
+              rt, "ubrn_uniffi_react_native_lexe_checksum_func_oprf_blind"),
+          0,
+          [this](jsi::Runtime &rt, const jsi::Value &thisVal,
+                 const jsi::Value *args, size_t count) -> jsi::Value {
+            return this->cpp_uniffi_react_native_lexe_checksum_func_oprf_blind(
+                rt, thisVal, args, count);
+          });
+  props["ubrn_uniffi_react_native_lexe_checksum_func_oprf_finalize"] =
+      jsi::Function::createFromHostFunction(
+          rt,
+          jsi::PropNameID::forAscii(
+              rt, "ubrn_uniffi_react_native_lexe_checksum_func_oprf_finalize"),
+          0,
+          [this](jsi::Runtime &rt, const jsi::Value &thisVal,
+                 const jsi::Value *args, size_t count) -> jsi::Value {
+            return this
+                ->cpp_uniffi_react_native_lexe_checksum_func_oprf_finalize(
+                    rt, thisVal, args, count);
           });
   props["ubrn_uniffi_react_native_lexe_checksum_method_lexenode_check_"
         "address"] = jsi::Function::createFromHostFunction(
@@ -4644,6 +4695,28 @@ jsi::Value NativeReactNativeLexe::
   return uniffi_jsi::Bridging</*handle*/ uint64_t>::toJs(rt, callInvoker,
                                                          value);
 }
+jsi::Value
+NativeReactNativeLexe::cpp_uniffi_react_native_lexe_fn_func_oprf_blind(
+    jsi::Runtime &rt, const jsi::Value &thisVal, const jsi::Value *args,
+    size_t count) {
+  auto value = uniffi_react_native_lexe_fn_func_oprf_blind(
+      uniffi::react_native_lexe::Bridging<RustBuffer>::fromJs(rt, callInvoker,
+                                                              args[0]));
+
+  return uniffi_jsi::Bridging</*handle*/ uint64_t>::toJs(rt, callInvoker,
+                                                         value);
+}
+jsi::Value
+NativeReactNativeLexe::cpp_uniffi_react_native_lexe_fn_func_oprf_finalize(
+    jsi::Runtime &rt, const jsi::Value &thisVal, const jsi::Value *args,
+    size_t count) {
+  auto value = uniffi_react_native_lexe_fn_func_oprf_finalize(
+      uniffi::react_native_lexe::Bridging<RustBuffer>::fromJs(rt, callInvoker,
+                                                              args[0]));
+
+  return uniffi_jsi::Bridging</*handle*/ uint64_t>::toJs(rt, callInvoker,
+                                                         value);
+}
 jsi::Value NativeReactNativeLexe::cpp_ffi_react_native_lexe_rust_future_poll_u8(
     jsi::Runtime &rt, const jsi::Value &thisVal, const jsi::Value *args,
     size_t count) {
@@ -5240,6 +5313,22 @@ NativeReactNativeLexe::cpp_ffi_react_native_lexe_rust_future_complete_void(
       rt, callInvoker, status, args[count - 1]);
 
   return jsi::Value::undefined();
+}
+jsi::Value
+NativeReactNativeLexe::cpp_uniffi_react_native_lexe_checksum_func_oprf_blind(
+    jsi::Runtime &rt, const jsi::Value &thisVal, const jsi::Value *args,
+    size_t count) {
+  auto value = uniffi_react_native_lexe_checksum_func_oprf_blind();
+
+  return uniffi_jsi::Bridging<uint16_t>::toJs(rt, callInvoker, value);
+}
+jsi::Value
+NativeReactNativeLexe::cpp_uniffi_react_native_lexe_checksum_func_oprf_finalize(
+    jsi::Runtime &rt, const jsi::Value &thisVal, const jsi::Value *args,
+    size_t count) {
+  auto value = uniffi_react_native_lexe_checksum_func_oprf_finalize();
+
+  return uniffi_jsi::Bridging<uint16_t>::toJs(rt, callInvoker, value);
 }
 jsi::Value NativeReactNativeLexe::
     cpp_uniffi_react_native_lexe_checksum_method_lexenode_check_address(

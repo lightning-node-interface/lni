@@ -1377,9 +1377,9 @@ dependencies = [
 
 [[package]]
 name = "curve25519-dalek"
-version = "5.0.0"
+version = "5.1.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "b5eed333089e2e1c1ac8c6c0398e5e2497b4c9926ca6d0365ed1e099afa5bc23"
+checksum = "94c1aa5a9b7626ed65ac0cf5ea9d4f1547af89017fbac20bd4de40022fff516f"
 dependencies = [
  "cfg-if",
  "cpufeatures 0.3.1",
@@ -2825,14 +2825,15 @@ checksum = "bbd2bcb4c963f2ddae06a2efc7e9f3591312473c50c6685e1f298068316e66fe"
 
 [[package]]
 name = "lexe"
-version = "0.1.29"
+version = "0.1.30"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "c603970603a4984fee00f814195f266ff2395df1683e3e5031bbbea4239031e4"
+checksum = "c92fb79f9334f1b08fbf9d9121dcf9bfe03db2af38c66bce94b598183b0972ca"
 dependencies = [
  "anyhow",
  "bip39",
  "bitcoin",
  "cfg-if",
+ "chrono",
  "lexe-api",
  "lexe-byte-array",
  "lexe-common",
@@ -2845,6 +2846,7 @@ dependencies = [
  "lexe-std",
  "lexe-tokio",
  "lightning 0.3.0-rc1",
+ "rust_decimal",
  "semver",
  "serde",
  "serde_json",
@@ -2854,9 +2856,9 @@ dependencies = [
 
 [[package]]
 name = "lexe-api"
-version = "0.1.29"
+version = "0.1.30"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "6ad5369220c052ddb42a6ed327f21e6e53971597849b815e725992f2fa4300aa"
+checksum = "32ce4792d623724e7177f2152ab02356b0b67f65f2e2e03bb53d70819abe060f"
 dependencies = [
  "anyhow",
  "axum 0.8.9",
@@ -2891,9 +2893,9 @@ dependencies = [
 
 [[package]]
 name = "lexe-api-core"
-version = "0.1.29"
+version = "0.1.30"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "9a7da8f822586efa75fa8d53c3651ac5516ef6c434ca6f6ff659e26556faab8a"
+checksum = "5ab72740db3989a662dbca8042011f0099f18aa7893325ed2c63ee5dcf43090b"
 dependencies = [
  "anyhow",
  "async-trait",
@@ -2910,6 +2912,7 @@ dependencies = [
  "lexe-common",
  "lexe-crypto",
  "lexe-enclave",
+ "lexe-hex",
  "lexe-logger",
  "lexe-serde",
  "lexe-sha256",
@@ -2931,18 +2934,18 @@ dependencies = [
 
 [[package]]
 name = "lexe-byte-array"
-version = "0.1.29"
+version = "0.1.30"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "b8dd6ecdad85f5f46efc205022f02c92f12ba02384a5496553eb25f9bcefe25f"
+checksum = "41e9008aec31f98d3447425ea273b2ed66f6ec932c04b4687f5703d8b7c12377"
 dependencies = [
  "lexe-hex",
 ]
 
 [[package]]
 name = "lexe-common"
-version = "0.1.29"
+version = "0.1.30"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "287da925a3ad74202a445b06504b835824e85ffef6583c22fc2d2b2921ce62af"
+checksum = "3d6eefa82cd90d62728b861026860d0c6f58bb94761310a8f83a5dda3586ed80"
 dependencies = [
  "anyhow",
  "async-trait",
@@ -2982,9 +2985,9 @@ dependencies = [
 
 [[package]]
 name = "lexe-connect"
-version = "0.1.29"
+version = "0.1.30"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "064d63bd664912d34d3068e3b0f836968ee80efc7771d58bc985db74687d852e"
+checksum = "85411f8adab64d8460f423350c73ef6e7c8a3959848d7181f5601a37bc301205"
 dependencies = [
  "base64 0.21.7",
  "lexe-byte-array",
@@ -3001,9 +3004,9 @@ dependencies = [
 
 [[package]]
 name = "lexe-crypto"
-version = "0.1.29"
+version = "0.1.30"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "fab3f889d36dc71ec2028651e8c771dc0c05d4c21ea64598342c7504b99b703f"
+checksum = "9adc64fd38ef7053612923c0d0933b8577bfc59c6f5e3bd0eae2bb0febc6e688"
 dependencies = [
  "bcs",
  "hpke",
@@ -3021,9 +3024,9 @@ dependencies = [
 
 [[package]]
 name = "lexe-enclave"
-version = "0.1.29"
+version = "0.1.30"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "66bdfa52cd3336d53934a3809b8ac344bbb67479f83bf52d06f0d39f56635ef0"
+checksum = "cb234803ef508c5eec4742d5de5985b224273e711133dbc4dacd3bc14acbcd42"
 dependencies = [
  "cfg-if",
  "lexe-byte-array",
@@ -3038,15 +3041,15 @@ dependencies = [
 
 [[package]]
 name = "lexe-hex"
-version = "0.1.29"
+version = "0.1.30"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "7fef4c5318930d2c556dbd081d70d3f28aae618620d73cca82e4be873291c59b"
+checksum = "a9fee3bd243218e79246e4647df501015d1bfb914d911263e46bf582eb50cfc6"
 
 [[package]]
 name = "lexe-logger"
-version = "0.1.29"
+version = "0.1.30"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "a9c2a3a9ea88bd9c77b4795f28e4b4612933bd49dfd35442ee37100e21df4895"
+checksum = "0b72873737606f00ede5a4f7f30258e5524bf729bcd4691734a036840e8bacd3"
 dependencies = [
  "anyhow",
  "http",
@@ -3056,9 +3059,9 @@ dependencies = [
 
 [[package]]
 name = "lexe-node-client"
-version = "0.1.29"
+version = "0.1.30"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "0aef9363f511aae9311530058af29bf329ba489fd414935a9e043f2dcdb47dec"
+checksum = "afb2af696d2758fc07c441bb60fbe44a6f5af8aa5abb80a40cdf3a798e3d87a6"
 dependencies = [
  "anyhow",
  "arc-swap",
@@ -3076,9 +3079,9 @@ dependencies = [
 
 [[package]]
 name = "lexe-payment-uri"
-version = "0.1.29"
+version = "0.1.30"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "b7f3c79aa6cdaf5e169fa10f8df1dd8c0f9f35d3bb8113a3fb1fbd919ceb6037"
+checksum = "f0cd0b007d719cb844def4f0337862eda17aad9b657a4567a9732e096da5a777"
 dependencies = [
  "anyhow",
  "base64 0.21.7",
@@ -3100,9 +3103,9 @@ dependencies = [
 
 [[package]]
 name = "lexe-payment-uri-core"
-version = "0.1.29"
+version = "0.1.30"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "2efbf7c81694342f692f3aa630c49f559976046a648188e9d76d9dc1ef04ee41"
+checksum = "2af9fa29be40edccb1f7233b3f3c68206b2c5cb51a80128d7b8a4fc0631257f9"
 dependencies = [
  "anyhow",
  "bech32",
@@ -3123,20 +3126,21 @@ dependencies = [
 
 [[package]]
 name = "lexe-serde"
-version = "0.1.29"
+version = "0.1.30"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "03eb7d0da75273887e0fd43621147c7eecaf84fee1c236bb0bf0bbb6042d5224"
+checksum = "c1619dfc4339513f40ac8e3cf421682815a0cf0a2ea79e1288e75d62b8ef0fdf"
 dependencies = [
  "base64 0.21.7",
+ "bytes",
  "lexe-hex",
  "serde_core",
 ]
 
 [[package]]
 name = "lexe-sha256"
-version = "0.1.29"
+version = "0.1.30"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "db457b5153dbf635d3e102d7a9b450f5dabf4d36d6d5fbdd4ba17e2ff7a4bfba"
+checksum = "104b7f3936405c6a4c8b3482cbb5a126025be38e42e0e066c890fe349b0a6ad6"
 dependencies = [
  "lexe-byte-array",
  "lexe-std",
@@ -3146,18 +3150,18 @@ dependencies = [
 
 [[package]]
 name = "lexe-std"
-version = "0.1.29"
+version = "0.1.30"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "88d31bcae2952eda0a6b37a1c0d40dfd802968ad0764fe37df8990fda5bef48d"
+checksum = "0a60bd3bf296ca4ab08f054e107c5badc8240a08e662046250d7ef46ad84f292"
 dependencies = [
  "ref-cast",
 ]
 
 [[package]]
 name = "lexe-tls"
-version = "0.1.29"
+version = "0.1.30"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "3ac7f3ba158ba2bbf7943f19a55e58b582561c0d9c02c38e4ba52e5b60193f66"
+checksum = "864b59ef5dfd44aef96bd05f3a297f923d4c4a51e4cfba08e6927cf840e66507"
 dependencies = [
  "anyhow",
  "asn1-rs 0.7.2",
@@ -3189,9 +3193,9 @@ dependencies = [
 
 [[package]]
 name = "lexe-tls-core"
-version = "0.1.29"
+version = "0.1.30"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "c653d2b96508a0aaeab130d10f66820f937c81bdc1976455e79782c61568e282"
+checksum = "a008029506920ed43cc172c4075a8cadc29b46488919f77fe7b33144d481920b"
 dependencies = [
  "rustls",
  "rustls-webpki",
@@ -3200,9 +3204,9 @@ dependencies = [
 
 [[package]]
 name = "lexe-tokio"
-version = "0.1.29"
+version = "0.1.30"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "1847d7a8d482be59b1cd0ad504c5051125ac9f53d95b87ade34f545c8fa7e778"
+checksum = "75db6639d409102a3b1ffdffb5cad22b926ea69d56b1c09cad2a4bbd9bb228c8"
 dependencies = [
  "futures",
  "thiserror 2.0.17",
@@ -3212,9 +3216,9 @@ dependencies = [
 
 [[package]]
 name = "lexe-uri"
-version = "0.1.29"
+version = "0.1.30"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "56a3097ee127495718590ad4de151bbfbc7d45a39a63bba3033ee63da295b82b"
+checksum = "e0956e1ee6e1452f0888c85a6297190f1ce357446fa183a54c62b6391742d3f0"
 dependencies = [
  "percent-encoding",
 ]
@@ -4454,10 +4458,14 @@ dependencies = [
 name = "react-native-lni-lexe"
 version = "0.1.0"
 dependencies = [
+ "curve25519-dalek",
+ "getrandom 0.3.4",
  "lni",
+ "sha2 0.11.0",
  "thiserror 2.0.17",
  "tokio",
  "uniffi 0.31.2",
+ "zeroize",
 ]
 
 [[package]]

@@ -77,6 +77,7 @@ fn request(transaction: &OnchainTransaction, network: &str) -> Result<PayOnchain
             .map_err(|_| invalid("idempotency key must be a 64-character hex string"))?,
         ),
         personal_note: note,
+        metadata: None,
     };
     // Infer the SDK's bitcoin::Network type, avoiding a second bitcoin dependency.
     let bitcoin_network = match network {

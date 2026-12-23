@@ -1,6 +1,9 @@
 mod connect;
 pub use connect::{LexeConnectOptions, LexeConnectResponse, LexeConnectSession};
 
+mod oprf;
+pub use oprf::{oprf_blind, oprf_finalize, OprfBlinded, OprfError, OprfFinalizeItem};
+
 use std::sync::Arc;
 
 /// Keeps LNI's error variant across the bridge, so JavaScript gets the NWC

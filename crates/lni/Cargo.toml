@@ -36,8 +36,8 @@ lightning-invoice = "0.34.0"
 lightning = "0.2.2"
 # The gateway-only address check avoids requiring read_payments access.
 # Keep its typed API on the same released version as the SDK.
-lexe = { version = "=0.1.29", features = ["unstable"] }
-lexe-api = "=0.1.29"
+lexe = { version = "=0.1.30", features = ["unstable"] }
+lexe-api = "=0.1.30"
 regex = "1"
 json = "0.12"
 uuid = { version = "1.0", features = ["v4"] }
@@ -48,7 +48,7 @@ once_cell = "1.19"
 breez-sdk-spark = { git = "https://github.com/breez/spark-sdk", tag = "0.6.3", optional = true, default-features = false, features = ["rustls-tls"] }
 bip39 = "2.2.2"
 bech32 = "0.11"
-lexe-connect = { version = "0.1.27", default-features = false, features = ["crypto"] }
+lexe-connect = { version = "0.1.30", default-features = false, features = ["crypto"] }
 
 [dev-dependencies]
 async-attributes = "1.1.1"
@@ -57,9 +57,9 @@ uniffi = { version = "0.29.0", features = ["bindgen-tests"] }
 bip39 = "2.2.2"
 tempfile = "3"
 # Lexe's TLS stack, to test error handling against a stand-in user node.
-lexe-common = "=0.1.29"
-lexe-crypto = "=0.1.29"
-lexe-tls = "=0.1.29"
+lexe-common = "=0.1.30"
+lexe-crypto = "=0.1.30"
+lexe-tls = "=0.1.30"
 secrecy = "0.8"
 tokio-rustls = { version = "0.26", default-features = false }
 
