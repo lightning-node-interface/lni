@@ -2877,7 +2877,7 @@ __metadata:
     "@react-native/eslint-config": "npm:0.85.0"
     "@sunnyln/lni": "npm:0.2.16"
     "@types/react": "npm:^19.2.0"
-    "@ubjs/core": "npm:0.31.0-3"
+    "@ubjs/core": "npm:0.31.0-8"
     del-cli: "npm:^7.0.0"
     eslint: "npm:^9.39.4"
     eslint-config-prettier: "npm:^10.1.8"
@@ -2889,12 +2889,12 @@ __metadata:
     react-native-builder-bob: "npm:^0.43.0"
     turbo: "npm:^2.9.16"
     typescript: "npm:^6.0.3"
-    uniffi-bindgen-react-native: "npm:0.31.0-3"
+    uniffi-bindgen-react-native: "npm:0.31.0-8"
     vitest: "npm:^3.2.4"
   peerDependencies:
     "@sunnyln/lni": ^0.2.16
     react: "*"
-    react-native: "*"
+    react-native: ">=0.75"
   languageName: unknown
   linkType: soft
 
@@ -3222,10 +3222,10 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@ubjs/core@npm:0.31.0-3":
-  version: 0.31.0-3
-  resolution: "@ubjs/core@npm:0.31.0-3"
-  checksum: 10c0/3e658aec5a71b418e496928565ba9383f18d5cee47b8b12f1b5985dcfc6b3221340b1b5a7b5436816e6e097113056e74cc324c803bdb8959d73401cef25dca8c
+"@ubjs/core@npm:0.31.0-8":
+  version: 0.31.0-8
+  resolution: "@ubjs/core@npm:0.31.0-8"
+  checksum: 10c0/5d65383272dbe7ad37a8d07a35ab2f8b11585a0dd7df0150c32b62785cd0ac5f46f994dbc9889ef73b480f5cbc490d857fbb5ab31d20ea72995f912a437472c1
   languageName: node
   linkType: hard
 
@@ -9198,13 +9198,13 @@ __metadata:
   languageName: node
   linkType: hard
 
-"uniffi-bindgen-react-native@npm:0.31.0-3":
-  version: 0.31.0-3
-  resolution: "uniffi-bindgen-react-native@npm:0.31.0-3"
+"uniffi-bindgen-react-native@npm:0.31.0-8":
+  version: 0.31.0-8
+  resolution: "uniffi-bindgen-react-native@npm:0.31.0-8"
   bin:
     ubrn: bin/cli.cjs
     uniffi-bindgen-react-native: bin/cli.cjs
-  checksum: 10c0/6b61a7affb83f89f50170c8729e1477ffbc38fd6cbb6fa69a3ecf39da53dfc922f6e3376b3b77ca4170dd6a615d632208dae0ed8410333ff34e6b6081217fbee
+  checksum: 10c0/a535fffccade272578b316ea8a4c8904436bb4a16b36b7923f41d42e6f80d33df9215eee0c76d3ab849fb192407632fdd5c25b84547c3daaa903ce5a9d21ebcc
   languageName: node
   linkType: hard
 

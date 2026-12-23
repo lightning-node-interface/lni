@@ -3,7 +3,7 @@ PODS:
   - hermes-engine (250829098.0.10):
     - hermes-engine/Pre-built (= 250829098.0.10)
   - hermes-engine/Pre-built (250829098.0.10)
-  - LniLexe (0.1.0):
+  - LniLexe (0.2.27):
     - hermes-engine
     - RCTRequired
     - RCTTypeSafety
@@ -24,7 +24,7 @@ PODS:
     - ReactCommon/turbomodule/bridging
     - ReactCommon/turbomodule/core
     - ReactNativeDependencies
-    - uniffi-bindgen-react-native (= 0.31.0-3)
+    - uniffi-bindgen-react-native (= 0.31.0-8)
     - Yoga
   - RCTDeprecation (0.85.0)
   - RCTRequired (0.85.0)
@@ -1770,7 +1770,7 @@ PODS:
     - React-utils (= 0.85.0)
     - ReactNativeDependencies
   - ReactNativeDependencies (0.85.0)
-  - uniffi-bindgen-react-native (0.31.0-3):
+  - uniffi-bindgen-react-native (0.31.0-8):
     - React-Core
   - Yoga (0.0.0)
 
@@ -2009,7 +2009,7 @@ EXTERNAL SOURCES:
 SPEC CHECKSUMS:
   FBLazyVector: c00c20551d40126351a6783c47ce75f5b374851b
   hermes-engine: 521760807246e15cc065fb22915f684b648c868b
-  LniLexe: 40550b5170986c6ec37e487ffc2f72e9cc45b307
+  LniLexe: 3c6ff64a781430a5d44da229ee67e4dcda2b70b0
   RCTDeprecation: 3bb167081b134461cfeb875ff7ae1945f8635257
   RCTRequired: 74839f55d5058a133a0bc4569b0afec750957f64
   RCTSwiftUI: 87a316382f3eab4dd13d2a0d0fd2adcce917361a
@@ -2080,7 +2080,7 @@ SPEC CHECKSUMS:
   ReactCodegen: b3184a229afd01e7f8058dd81b805b843caa2bf9
   ReactCommon: fe2a3af8975e63efa60f95fca8c34dc85deee360
   ReactNativeDependencies: a6566fac31eb3abc12e07d6174c6559faadbd97e
-  uniffi-bindgen-react-native: be56d53d0376ef5bee61ff376b743b193544138f
+  uniffi-bindgen-react-native: 7afb1851408edc5fa8f01a637a528a60ef3baf8f
   Yoga: e83c3121d079541e69f3c5c623faaaf933fb5812
 
 PODFILE CHECKSUM: 2fba015b58ec2838f757e36e5b9fe30e181aab61

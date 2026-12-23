@@ -418,6 +418,47 @@ template <> struct Bridging<RustBuffer> {
   static RustBuffer fromJs(jsi::Runtime &rt, std::shared_ptr<CallInvoker>,
                            const jsi::Value &value) {
     try {
+      auto obj = value.asObject(rt);
+
+      // Adoption vs copy. Two kinds of view arrive here:
+      //
+      //   * Library-owned views from `rustbuffer_alloc`. Codegen allocates one,
+      //     fills it in place, and ships it as an argument — and never frees a
+      //     lowered argument, while the view's backing `CMutableBuffer` is
+      //     non-owning (its destructor leaves `data` alone). Such a view
+      //     carries a capacity hint (stamped by `rustbuffer_alloc` in the
+      //     wrapper). We *adopt* it: hand the existing allocation to the
+      //     callee, which frees it. Copying instead would orphan the allocation
+      //     and leak one whole payload per call.
+      //   * Ordinary JS-owned arrays, which carry no hint. These are *copied*
+      //     into a fresh library allocation — they are not ours to give away.
+      //
+      // On adoption we reset the hint to 0 so a later `rustbuffer_free(view)`
+      // is a no-op rather than a double free.
+      if (obj.hasProperty(rt, uniffi_jsi::kUbrnRustCapacity)) {
+        auto capacity = static_cast<uint64_t>(
+            obj.getProperty(rt, uniffi_jsi::kUbrnRustCapacity).asNumber());
+        if (capacity == 0) {
+          // Hint present but zeroed: the view was already adopted by a previous
+          // call and its memory has been freed. Reading it would be a
+          // use-after-free, so refuse rather than hand over a dangling pointer.
+          throw jsi::JSError(rt, "RustBuffer argument was already consumed by "
+                                 "a previous FFI call");
+        }
+        auto arrayBuffer =
+            obj.getPropertyAsObject(rt, "buffer").getArrayBuffer(rt);
+        auto byteOffset =
+            static_cast<size_t>(obj.getProperty(rt, "byteOffset").asNumber());
+        auto byteLength =
+            static_cast<size_t>(obj.getProperty(rt, "byteLength").asNumber());
+        obj.setProperty(rt, uniffi_jsi::kUbrnRustCapacity, jsi::Value(0));
+        return RustBuffer{
+            .capacity = capacity,
+            .len = static_cast<uint64_t>(byteLength),
+            .data = arrayBuffer.data(rt) + byteOffset,
+        };
+      }
+
       auto buffer =
           uniffi_jsi::Bridging<jsi::ArrayBuffer>::value_to_arraybuffer(rt,
                                                                        value);
@@ -426,12 +467,10 @@ template <> struct Bridging<RustBuffer> {
           .data = buffer.data(rt),
       };
 
-      // This buffer is constructed from foreign bytes. Rust scaffolding copies
-      // the bytes, to make the RustBuffer.
+      // No hint: an ordinary JS-owned array. Rust scaffolding copies the bytes
+      // to make the RustBuffer; the copy is destroyed when the callee
+      // deserializes its arguments.
       auto buf = rustbuffer_from_bytes(bytes);
-      // Once it leaves this function, the buffer is immediately passed back
-      // into Rust, where it's used to deserialize into the Rust versions of the
-      // arguments. At that point, the copy is destroyed.
       return buf;
     } catch (const std::logic_error &e) {
       throw jsi::JSError(rt, e.what());
@@ -443,8 +482,10 @@ template <> struct Bridging<RustBuffer> {
     // View-handoff: hand JS a `Uint8Array` view aliasing the Rust-owned bytes
     // (no boundary copy). The single mandatory copy now happens inside
     // `converter.lift(view)` (string decode, byte-array `set`, field-by-field
-    // record reads). The codegen-emitted try/finally calls `rustbuffer_free`
-    // on the view after `lift` returns, releasing the Rust allocation.
+    // record reads). Whoever calls `toJs` owns the free: for a return value,
+    // the codegen-emitted try/finally calls `rustbuffer_free` on the view
+    // after `lift` returns; for a callback argument, `CallbackFunction.cpp`
+    // frees the buffer when the callback's body exits.
     //
     // Capacity hint: Rust may return a buffer where `capacity > len`. The
     // view's `byteLength` is `len` (so converters that decode the whole view
@@ -455,7 +496,7 @@ template <> struct Bridging<RustBuffer> {
     // `rustbufferAlloc(n)` where `byteLength == capacity` already.
     //
     // CMutableBuffer is non-owning here: its destructor leaves `buf.data`
-    // alone. Only the codegen-emitted `rustbuffer_free` path frees it.
+    // alone. Only those two owners free it.
     auto payload = std::make_shared<uniffi_jsi::CMutableBuffer>(
         buf.data, static_cast<size_t>(buf.len));
     auto view =
@@ -656,8 +697,8 @@ static void callback(uint64_t rs_data, int8_t rs_pollResult) {
   //
   // If rsLamda is null, then there is no runtime to call into.
   if (rsLambda == nullptr) {
-    // This only occurs when destructors are calling into Rust free/drop,
-    // which causes the JS callback to be dropped.
+    // Rust can still call after the runtime is gone: a destructor dropping
+    // the JS callback, or a Rust thread calling one of its methods.
     return;
   }
 
@@ -770,8 +811,8 @@ static void callback(uint64_t rs_handle) {
   //
   // If rsLamda is null, then there is no runtime to call into.
   if (rsLambda == nullptr) {
-    // This only occurs when destructors are calling into Rust free/drop,
-    // which causes the JS callback to be dropped.
+    // Rust can still call after the runtime is gone: a destructor dropping
+    // the JS callback, or a Rust thread calling one of its methods.
     return;
   }
 
@@ -883,8 +924,8 @@ static void callback(uint64_t rs_handle) {
   //
   // If rsLamda is null, then there is no runtime to call into.
   if (rsLambda == nullptr) {
-    // This only occurs when destructors are calling into Rust free/drop,
-    // which causes the JS callback to be dropped.
+    // Rust can still call after the runtime is gone: a destructor dropping
+    // the JS callback, or a Rust thread calling one of its methods.
     return;
   }
 
@@ -1838,8 +1879,8 @@ static uint64_t callback(uint64_t rs_handle) {
   //
   // If rsLamda is null, then there is no runtime to call into.
   if (rsLambda == nullptr) {
-    // This only occurs when destructors are calling into Rust free/drop,
-    // which causes the JS callback to be dropped.
+    // Rust can still call after the runtime is gone: a destructor dropping
+    // the JS callback, or a Rust thread calling one of its methods.
     return 0;
   }
   uint64_t uniffi_result = 0;
@@ -1928,6 +1969,12 @@ static void body(jsi::Runtime &rt,
                  std::shared_ptr<jsi::Value> callbackValue,
                  uint64_t rs_uniffiHandle, RustBuffer rs_transaction,
                  void *rs_uniffiOutReturn, RustCallStatus *uniffi_call_status) {
+  struct Free_rs_transaction {
+    RustBuffer buf;
+    ~Free_rs_transaction() {
+      uniffi::react_native_lexe::Bridging<RustBuffer>::rustbuffer_free(buf);
+    }
+  } free_rs_transaction{rs_transaction};
 
   // Convert the arguments from Rust, into jsi::Values.
   // We'll use the Bridging class to do this…
@@ -1973,8 +2020,10 @@ static void callback(uint64_t rs_uniffiHandle, RustBuffer rs_transaction,
   //
   // If rsLamda is null, then there is no runtime to call into.
   if (rsLambda == nullptr) {
-    // This only occurs when destructors are calling into Rust free/drop,
-    // which causes the JS callback to be dropped.
+    // Rust can still call after the runtime is gone: a destructor dropping
+    // the JS callback, or a Rust thread calling one of its methods.
+    uniffi::react_native_lexe::Bridging<RustBuffer>::rustbuffer_free(
+        rs_transaction);
     return;
   }
 
@@ -2064,6 +2113,12 @@ static void body(jsi::Runtime &rt,
                  std::shared_ptr<jsi::Value> callbackValue,
                  uint64_t rs_uniffiHandle, RustBuffer rs_transaction,
                  void *rs_uniffiOutReturn, RustCallStatus *uniffi_call_status) {
+  struct Free_rs_transaction {
+    RustBuffer buf;
+    ~Free_rs_transaction() {
+      uniffi::react_native_lexe::Bridging<RustBuffer>::rustbuffer_free(buf);
+    }
+  } free_rs_transaction{rs_transaction};
 
   // Convert the arguments from Rust, into jsi::Values.
   // We'll use the Bridging class to do this…
@@ -2109,8 +2164,10 @@ static void callback(uint64_t rs_uniffiHandle, RustBuffer rs_transaction,
   //
   // If rsLamda is null, then there is no runtime to call into.
   if (rsLambda == nullptr) {
-    // This only occurs when destructors are calling into Rust free/drop,
-    // which causes the JS callback to be dropped.
+    // Rust can still call after the runtime is gone: a destructor dropping
+    // the JS callback, or a Rust thread calling one of its methods.
+    uniffi::react_native_lexe::Bridging<RustBuffer>::rustbuffer_free(
+        rs_transaction);
     return;
   }
 
@@ -2200,6 +2257,12 @@ static void body(jsi::Runtime &rt,
                  std::shared_ptr<jsi::Value> callbackValue,
                  uint64_t rs_uniffiHandle, RustBuffer rs_transaction,
                  void *rs_uniffiOutReturn, RustCallStatus *uniffi_call_status) {
+  struct Free_rs_transaction {
+    RustBuffer buf;
+    ~Free_rs_transaction() {
+      uniffi::react_native_lexe::Bridging<RustBuffer>::rustbuffer_free(buf);
+    }
+  } free_rs_transaction{rs_transaction};
 
   // Convert the arguments from Rust, into jsi::Values.
   // We'll use the Bridging class to do this…
@@ -2245,8 +2308,10 @@ static void callback(uint64_t rs_uniffiHandle, RustBuffer rs_transaction,
   //
   // If rsLamda is null, then there is no runtime to call into.
   if (rsLambda == nullptr) {
-    // This only occurs when destructors are calling into Rust free/drop,
-    // which causes the JS callback to be dropped.
+    // Rust can still call after the runtime is gone: a destructor dropping
+    // the JS callback, or a Rust thread calling one of its methods.
+    uniffi::react_native_lexe::Bridging<RustBuffer>::rustbuffer_free(
+        rs_transaction);
     return;
   }
 
@@ -3891,13 +3956,24 @@ NativeReactNativeLexe::NativeReactNativeLexe(
                              "rustbuffer_alloc failed: alloc returned null");
         }
         // Non-owning view over Rust-allocated memory; CMutableBuffer's
-        // destructor is the default and does not free `rb.data`. JS must call
-        // rustbuffer_free explicitly before dropping the reference.
+        // destructor is the default and does not free `rb.data`. The allocation
+        // is released either by an explicit `rustbuffer_free(view)` or by being
+        // adopted when the view is lowered as an FFI argument.
         auto payload = std::make_shared<uniffi_jsi::CMutableBuffer>(
             rb.data, static_cast<size_t>(rb.capacity));
         // Wrap as Uint8Array so JS can index/assign bytes directly.
-        return jsi::Value(rt, uniffi_jsi::arraybufferToUint8Array(
-                                  rt, jsi::ArrayBuffer(rt, payload)));
+        auto view = uniffi_jsi::arraybufferToUint8Array(
+            rt, jsi::ArrayBuffer(rt, payload));
+        // Stamp the capacity so the argument-lowering path
+        // (`Bridging<RustBuffer>::fromJs`) recognises this view as
+        // library-owned and adopts the allocation instead of copying it.
+        // Without the stamp, a lowered argument is copied and this
+        // allocation is orphaned — one leaked payload per call.
+        if (rb.capacity > 0) {
+          view.setProperty(rt, uniffi_jsi::kUbrnRustCapacity,
+                           jsi::Value(static_cast<double>(rb.capacity)));
+        }
+        return jsi::Value(rt, view);
       });
 
   props["rustbuffer_free"] = jsi::Function::createFromHostFunction(
@@ -3930,6 +4006,12 @@ NativeReactNativeLexe::NativeReactNativeLexe(
         if (view.hasProperty(rt, uniffi_jsi::kUbrnRustCapacity)) {
           capacity = static_cast<size_t>(
               view.getProperty(rt, uniffi_jsi::kUbrnRustCapacity).asNumber());
+        }
+        // A zero capacity marks a view already adopted as an FFI argument
+        // (its hint was reset to 0) and freed by the callee. Freeing again
+        // would be a double free, so this is a no-op.
+        if (capacity == 0) {
+          return jsi::Value::undefined();
         }
         auto buffer = view.getPropertyAsObject(rt, "buffer").getArrayBuffer(rt);
         auto byteOffset =
