@@ -17,7 +17,7 @@ new bridge methods.
 
 ## Requirements
 
-- React Native with Hermes and the New Architecture enabled
+- React Native 0.75 or later with Hermes and the New Architecture enabled
 - iOS 13 or newer
 - Android API 23 or newer
 - An app-writable directory for Lexe state
