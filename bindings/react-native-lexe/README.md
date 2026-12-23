@@ -170,7 +170,7 @@ The scoped npm name is intentionally separate from the internal native identity.
 
 ## Publishing
 
-The package version is declared in `package.json` and is currently `0.2.27`.
+The package version is declared in `package.json` and is currently `0.2.28`.
 GitHub Actions builds and publishes it
 (`.github/workflows/build-react-native-lexe.yml`):
 
@@ -179,8 +179,8 @@ GitHub Actions builds and publishes it
 2. Push a tag that names the version:
 
    ```sh
-   git tag react-native-lni-lexe-v0.2.27
-   git push origin react-native-lni-lexe-v0.2.27
+   git tag react-native-lni-lexe-v0.2.28
+   git push origin react-native-lni-lexe-v0.2.28
    ```
 
 3. The workflow builds the Android libraries on Linux and the iOS framework on
@@ -200,7 +200,7 @@ package's npm settings: a trusted publisher with repository
 environment `npm-publish`, with "Allow npm publish" left off so the workflow
 can only stage. Only tags matching `react-native-lni-lexe-v*` may deploy to
 that environment. A version with a pre-release suffix, such as
-`0.2.28-rc.1`, is published under the `next` dist-tag instead of `latest`.
+`0.2.29-rc.1`, is published under the `next` dist-tag instead of `latest`.
 
 Pull requests that touch the package or `crates/lni` run the same build and
 checks without publishing.
@@ -214,7 +214,7 @@ corepack yarn install --immutable
 corepack yarn release:pack
 ```
 
-`release:pack` creates `sunnyln-react-native-lni-lexe-0.2.27.tgz` in this
+`release:pack` creates `sunnyln-react-native-lni-lexe-0.2.28.tgz` in this
 directory.
 
 ## License
