@@ -338,7 +338,7 @@ info access; address allocation and the receive-only sync use receiving access.
 These calls do not request spending permissions.
 
 The native methods use the released
-[Lexe Rust SDK v0.1.29](https://github.com/lexe-app/lexe-public/blob/lexe-sdk-rust-v0.1.29/lexe/src/wallet.rs)
+[Lexe Rust SDK v0.1.30](https://github.com/lexe-app/lexe-public/blob/lexe-sdk-rust-v0.1.30/lexe/src/wallet.rs)
 through LNI's core Rust implementation. Generated TypeScript, FFI and C++ files
 must be regenerated together after changing the Rust bridge. Consumers must
 rebuild their Android/iOS native libraries and app before using these methods;

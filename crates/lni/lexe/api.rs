@@ -487,6 +487,7 @@ pub async fn create_invoice(
             partner_pk: None,
             partner_prop_fee: None,
             partner_base_fee: None,
+            metadata: None,
         })
         .await
         .map_err(|error| lexe_error("Failed to create Lexe invoice", &error))?;
@@ -531,6 +532,7 @@ pub async fn pay_invoice(
         partner_pk: None,
         partner_prop_fee: None,
         partner_base_fee: None,
+        metadata: None,
     };
 
     let payment = if let Some(timeout_secs) = params.timeout_seconds {
@@ -623,6 +625,7 @@ pub async fn pay_offer(
             amount: amount_from_msats(amount_msats, "amount_msats")?,
             message: payer_note,
             personal_note: None,
+            metadata: None,
         })
         .await
         .map_err(|error| {

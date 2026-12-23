@@ -131,7 +131,7 @@ connection or authorization failures reject the call.
 
 `getExclusiveAddress()` issues a new Bitcoin address on every call. It requires
 Lexe node v0.10.9. It uses the public wallet method from the published Rust
-SDK v0.1.29, including that release's trusted node measurements.
+SDK v0.1.30, including that release's trusted node measurements.
 
 Unlike `getNextUnusedAddress()`, exclusive addresses are not watched by the
 node's regular sync. After detecting a payment externally, call
@@ -149,9 +149,9 @@ again, while a check with the new height would skip any that confirmed earlier.
 `receivedTxids` records receives in Lexe; it is not proof of payment. Verify the
 amount and confirmations from your own chain source before crediting an order.
 
-The address check uses the typed gateway client from released `lexe-api` v0.1.29
+The address check uses the typed gateway client from released `lexe-api` v0.1.30
 through the SDK's `unstable` client access. The public wallet check also fetches
 payment history and requires `read_payments`; the gateway-only check records
 receives without that broader grant. `read_info` and `receive` remain sufficient.
 
-Contracts: [released wallet methods](https://github.com/lexe-app/lexe-public/blob/lexe-sdk-rust-v0.1.29/lexe/src/wallet.rs) and [gateway API definitions](https://github.com/lexe-app/lexe-public/blob/lexe-sdk-rust-v0.1.29/lexe-api-core/src/def.rs).
+Contracts: [released wallet methods](https://github.com/lexe-app/lexe-public/blob/lexe-sdk-rust-v0.1.30/lexe/src/wallet.rs) and [gateway API definitions](https://github.com/lexe-app/lexe-public/blob/lexe-sdk-rust-v0.1.30/lexe-api-core/src/def.rs).
