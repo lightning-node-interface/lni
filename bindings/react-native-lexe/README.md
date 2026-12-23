@@ -85,6 +85,14 @@ node.close();
 // payment contains paymentHash, preimage, and feeMsats.
 ```
 
+`payInvoice` and `payOffer` keep one request open for up to 30 seconds while the
+Lexe node waits for the payment to finish. If the app is suspended or the network
+changes in that time, the call can reject with an `LniError` whose `nwcCode` is
+`PAYMENT_INDETERMINATE` even though the payment went through. Do not pay again
+until `lookupInvoice({ paymentHash })` shows what happened to the first payment.
+For an offer, pass the payment id from the error message as `search`. Lookups need
+the `read_payments` scope.
+
 The adapter accepts the shared LNI `number` fields and safely converts them to
 the native binding's 64-bit `bigint` fields. Native response values outside
 JavaScript's safe-integer range are rejected with `LniError` instead of being

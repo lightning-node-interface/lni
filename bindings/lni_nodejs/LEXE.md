@@ -70,6 +70,12 @@ an error thrown by your own `onInvoiceEvents` callback, which is passed through.
 | `LEXE_CONNECT_COMPLETED` | The LexeConnect attempt already delivered its response. | Use the response already returned. |
 | `LEXE_CONNECT_DISPOSED` | `dispose()` was already called on this `LexeConnect`. | Start a new attempt. |
 
+`payInvoice` and `payOffer` keep one request open for up to 30 seconds while the
+Lexe node waits for the payment to finish. If the connection drops in that time,
+for example because the process is suspended or the network changes, the call
+rejects with `LEXE_PAYMENT_INDETERMINATE` even if the payment went through. Look
+the payment up before you pay again. Lookups need the `read_payments` scope.
+
 One LexeConnect attempt owns a private response key in memory. Keep the same
 `LexeConnect` instance through approval. A Vercel function cannot rely on a
 later request reaching the same process, so a merchant Connect flow needs a
@@ -120,6 +126,14 @@ addon with the `lexe_monitor_test` feature, which adds synthetic monitor hooks
 extra arguments go to cargo, for example `npm run test:lexe-monitor -- --offline`.
 It replaces the debug library in the Cargo target directory, not the packaged
 `.node` file.
+
+## Reused receiving addresses
+
+`getNextUnusedAddress()` can return the same Bitcoin address more than once,
+even after someone paid it. The address changes only after the Lexe node syncs
+and records the payment, which can take a while when the node is asleep. Do not
+use it to tell payers apart. Use `getExclusiveAddress()` when each payer or
+order needs its own address.
 
 ## Exclusive receiving addresses
 
