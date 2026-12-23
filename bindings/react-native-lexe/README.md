@@ -125,11 +125,15 @@ const outputs = await oprfFinalize(
 ); // 64 bytes each, in order
 ```
 
+To pass a `Uint8Array`, use `new Uint8Array(bytes).buffer`, which copies exactly
+those bytes. `bytes.buffer` can be a larger buffer that `bytes` is only a view
+of, and an `input` with extra bytes gives a wrong output rather than an error.
+
 Never send, log or store `blind`: together with `blinded` it lets anyone test
 guesses of the input. A malformed item rejects its whole batch with an
-`OprfError` that carries the item's `index`. Batches run on a background thread
-and cannot be interrupted, so split large jobs into chunks. Base mode does not
-prove which key the server used.
+`OprfError` that carries the item's index in `error.inner.index`. Batches run on
+a background thread and cannot be interrupted, so split large jobs into chunks.
+Base mode does not prove which key the server used.
 
 ## Building the bindings
 
