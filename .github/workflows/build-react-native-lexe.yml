@@ -151,8 +151,9 @@ jobs:
       - uses: dtolnay/rust-toolchain@4be9e76fd7c4901c61fb841f559994984270fce7
         with:
           toolchain: stable
-      - name: Run the unit tests
-        run: cargo test --locked -p react-native-lni-lexe --lib
+      # Without --lib, this also compiles the ignored noble test and the benchmark.
+      - name: Run the tests
+        run: cargo test --locked -p react-native-lni-lexe
 
   package:
     name: Test and pack

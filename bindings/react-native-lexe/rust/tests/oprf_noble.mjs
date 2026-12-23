@@ -1,5 +1,5 @@
-// Peer for tests/oprf_noble.rs. Reads one JSON object per line on stdin and
-// answers each with one line on stdout.
+// Peer for tests/oprf_noble.rs. Reads lines of comma-separated hex fields on
+// stdin (input, blind, blinded) and answers each with one line of them on stdout.
 import { createRequire } from 'node:module';
 import { createInterface } from 'node:readline';
 import { pathToFileURL } from 'node:url';
