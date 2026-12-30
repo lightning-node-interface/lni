@@ -276,6 +276,8 @@ Payments use stricter rules, because a failure that may have been sent invites a
 
 A `PAYMENT_INDETERMINATE` message says how to find the payment: by the invoice's payment hash, or for an offer by its Lexe payment id (`fs_…`), which `lookup_invoice` and `list_transactions` accept as `search`. A `search` that is a whole Lexe payment id matches that payment only, never another payment whose text contains it. `pay_offer` rejects a payer note longer than 200 characters or 512 UTF-8 bytes as `InvalidInput` before calling Lexe, and sends an empty note as none.
 
+`pay_offer_with_options` accepts an `idempotency_key`, which Lexe uses as the payment id: the payment is `fs_<key>`. After `PAYMENT_INDETERMINATE`, a call with the same key returns the payment Lexe already has instead of paying again. A key that is not 64 hex characters is rejected as `InvalidInput` before calling Lexe.
+
 Since Lexe SDK 0.1.30, a payment keeps one request open for up to 30 seconds while the node waits for the result. Losing the connection in that time, for example when a mobile app is suspended or the network changes, gives `PAYMENT_INDETERMINATE` even if the payment completed. Look the payment up before paying again; lookups need the `read_payments` scope.
 
 Assumption to confirm with Lexe: the node answers a payment request with `Command` only when it did not start the payment.

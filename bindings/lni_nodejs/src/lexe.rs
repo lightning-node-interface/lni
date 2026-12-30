@@ -349,10 +349,11 @@ impl LexeNode {
     offer: String,
     amount_msats: i64,
     payer_note: Option<String>,
+    options: Option<lni::lexe::LexePayOfferOptions>,
   ) -> napi::Result<lni::PayInvoiceResponse> {
     self
       .node()?
-      .pay_offer(offer, amount_msats, payer_note)
+      .pay_offer_with_options(offer, amount_msats, payer_note, options.unwrap_or_default())
       .await
       .map_err(lexe_error("Failed to pay Lexe offer"))
   }

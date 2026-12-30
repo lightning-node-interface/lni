@@ -60,6 +60,19 @@ pub struct LexeHumanBitcoinAddress {
     pub updatable: bool,
 }
 
+/// Options for paying a BOLT 12 offer.
+#[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
+#[cfg_attr(feature = "napi_rs", napi(object))]
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct LexePayOfferOptions {
+    /// A 64-character hex string that identifies this payment. Use a new key for
+    /// each payment and the same key to retry it: Lexe returns the payment it
+    /// already has for a key, whatever its status, instead of paying again.
+    /// Without a key, every call is a new payment.
+    #[cfg_attr(feature = "uniffi", uniffi(default = None))]
+    pub idempotency_key: Option<String>,
+}
+
 #[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
 #[derive(Clone)]
 pub struct LexeConfig {
@@ -293,7 +306,24 @@ impl LexeNode {
         amount_msats: i64,
         payer_note: Option<String>,
     ) -> Result<PayInvoiceResponse, ApiError> {
-        crate::lexe::api::pay_offer(&self.wallet, offer, amount_msats, payer_note).await
+        self.pay_offer_with_options(
+            offer,
+            amount_msats,
+            payer_note,
+            LexePayOfferOptions::default(),
+        )
+        .await
+    }
+
+    /// Like `pay_offer`, but a payment with an idempotency key is safe to retry.
+    pub async fn pay_offer_with_options(
+        &self,
+        offer: String,
+        amount_msats: i64,
+        payer_note: Option<String>,
+        options: LexePayOfferOptions,
+    ) -> Result<PayInvoiceResponse, ApiError> {
+        crate::lexe::api::pay_offer(&self.wallet, offer, amount_msats, payer_note, options).await
     }
 
     pub async fn lookup_invoice(

@@ -152,20 +152,22 @@ try {
   writeFileSync(
     join(scratch, 'consumer.cts'),
     `
-    import { LexeNode, LexeConnect, LexeAddressCheck, LexeReceivingCapabilities, OnchainPayments } from '${pkg.name}'
+    import { LexeNode, LexeConnect, LexeAddressCheck, LexePayOfferOptions, LexeReceivingCapabilities, OnchainPayments, PayInvoiceResponse } from '${pkg.name}'
     import { restoreLexeSession, withLexeNode } from '${pkg.name}/lexe'
     const node = null! as LexeNode
     const address: Promise<string> = node.getExclusiveAddress()
     const checked: Promise<LexeAddressCheck> = node.checkAddress('unused')
     const capabilities: Promise<LexeReceivingCapabilities> = node.getReceivingCapabilities()
     const onchain: OnchainPayments = node
+    const offerOptions: LexePayOfferOptions = { idempotencyKey: '00'.repeat(32) }
+    const paid: Promise<PayInvoiceResponse> = node.payOffer('unused', 1000, undefined, offerOptions)
     const monitor: Promise<void> = node.onInvoiceEvents({ pollingDelaySec: 1, maxPollingSec: 1 }, () => {})
     // @ts-expect-error Spark is excluded from the Node package.
     import { SparkNode } from '${pkg.name}'
     // @ts-expect-error Arkade is excluded from the Node package.
     import { ArkadeNode } from '${pkg.name}'
     ${pkg.lni?.lexeOnly ? "// @ts-expect-error Other providers are excluded from the Lexe-only package.\n    import { LndNode } from '" + pkg.name + "'" : ''}
-    void [address, checked, capabilities, onchain, monitor, LexeConnect, restoreLexeSession, withLexeNode]
+    void [address, checked, capabilities, onchain, paid, monitor, LexeConnect, restoreLexeSession, withLexeNode]
   `
   )
   // ESM TypeScript consumers resolve the same declarations through named imports.

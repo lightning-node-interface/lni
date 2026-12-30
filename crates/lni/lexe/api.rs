@@ -24,7 +24,7 @@ use crate::{
 
 use super::{
     error::{indeterminate_payment_error, lexe_error, lexe_pay_error, PaymentLookup},
-    LexeClientInfo, LexeHumanBitcoinAddress,
+    LexeClientInfo, LexeHumanBitcoinAddress, LexePayOfferOptions,
 };
 
 const PAYMENT_PAGE_SIZE: usize = 100;
@@ -606,17 +606,28 @@ fn payer_note_for_lexe(note: Option<String>) -> Result<Option<String>, ApiError>
     Ok(Some(note))
 }
 
+/// The id Lexe stores an offer payment under. Lexe pays each id at most once:
+/// a repeated id returns the payment it already has.
+fn offer_client_payment_id(options: &LexePayOfferOptions) -> Result<ClientPaymentId, ApiError> {
+    match options.idempotency_key.as_deref() {
+        Some(key) => ClientPaymentId::from_str(key)
+            .map_err(|_| invalid_input("idempotency_key must be a 64-character hex string")),
+        None => Ok(ClientPaymentId::generate()),
+    }
+}
+
 pub async fn pay_offer(
     wallet: &LexeWallet,
     offer: String,
     amount_msats: i64,
     payer_note: Option<String>,
+    options: LexePayOfferOptions,
 ) -> Result<PayInvoiceResponse, ApiError> {
     let offer = LexeOffer::from_str(&offer)
         .map_err(|error| invalid_input(format!("Invalid BOLT 12 offer: {error}")))?;
     let payer_note = payer_note_for_lexe(payer_note)?;
-    // Our own id, so an unknown outcome names the payment to look up.
-    let client_payment_id = ClientPaymentId::generate();
+    // Always set the id, so an unknown outcome names the payment to look up.
+    let client_payment_id = offer_client_payment_id(&options)?;
     let payment_id = PaymentId::OfferSend(client_payment_id).to_string();
     let payment = wallet
         .pay_offer(LexePayOfferRequest {
@@ -909,10 +920,35 @@ mod tests {
             "lno1zcss9mk8y3wkklfvevcrszlmu23kfrxh49px20665dqwmn4p72pksese".to_owned(),
             1_000,
             Some("a".repeat(201)),
+            LexePayOfferOptions::default(),
         )
         .await
         .unwrap_err();
         assert!(matches!(error, ApiError::InvalidInput(_)), "{error:?}");
+    }
+
+    #[test]
+    fn an_offer_idempotency_key_becomes_the_lexe_payment_id() {
+        let options = |key: &str| LexePayOfferOptions {
+            idempotency_key: Some(key.to_owned()),
+        };
+
+        let key = "ab".repeat(32);
+        let id = offer_client_payment_id(&options(&key)).unwrap();
+        assert_eq!(PaymentId::OfferSend(id).to_string(), format!("fs_{key}"));
+
+        let too_long = "ab".repeat(33);
+        let not_hex = "zz".repeat(32);
+        for key in ["", "ab", too_long.as_str(), not_hex.as_str()] {
+            let error = offer_client_payment_id(&options(key)).unwrap_err();
+            assert!(matches!(error, ApiError::InvalidInput(_)), "{error:?}");
+        }
+    }
+
+    #[test]
+    fn offer_payments_without_an_idempotency_key_get_distinct_ids() {
+        let id = || offer_client_payment_id(&LexePayOfferOptions::default()).unwrap();
+        assert!(id() != id());
     }
 
     #[test]
