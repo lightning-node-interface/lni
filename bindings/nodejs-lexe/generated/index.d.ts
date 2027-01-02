@@ -132,7 +132,8 @@ export interface LexePayOfferOptions {
    * 64 lowercase hex characters that identify this payment. Lexe pays a key at
    * most once, so use a new key for each payment and the same key, offer and
    * amount to retry it. If Lexe already has the payment, a retry waits while
-   * it is pending, returns it if it completed and fails if it failed.
+   * it is pending, returns it if it completed and fails if it failed. This
+   * needs Lexe node v0.10.5 or later; older nodes refuse a repeated key.
    * Without a key, every call is a new payment.
    */
   idempotencyKey?: string

@@ -625,14 +625,16 @@ fn pay_offer_error(
     payment_id: &str,
     options: &LexePayOfferOptions,
 ) -> ApiError {
-    let lookup = PaymentLookup::PaymentId(payment_id);
     if options.idempotency_key.is_some() {
-        return indeterminate_payment_error(format!("{error:#}"), lookup);
+        return indeterminate_payment_error(
+            format!("{error:#}"),
+            PaymentLookup::SameKey(payment_id),
+        );
     }
     lexe_pay_error(
         "Failed to pay Lexe offer",
         "Failed to pay offer",
-        lookup,
+        PaymentLookup::PaymentId(payment_id),
         error,
     )
 }
@@ -1016,6 +1018,10 @@ mod tests {
         });
         assert_eq!(code, "PAYMENT_INDETERMINATE");
         assert!(message.contains("Insufficient balance"), "{message}");
+        assert!(
+            message.contains("retry with the same idempotency key"),
+            "{message}"
+        );
         assert_eq!(
             crate::lexe::indeterminate_payment_id(&message),
             Some(payment_id.as_str())

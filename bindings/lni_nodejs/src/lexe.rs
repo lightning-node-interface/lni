@@ -351,11 +351,22 @@ impl LexeNode {
     payer_note: Option<String>,
     options: Option<lni::lexe::LexePayOfferOptions>,
   ) -> napi::Result<lni::PayInvoiceResponse> {
+    let options = options.unwrap_or_default();
+    let key = options.idempotency_key.clone();
     self
       .node()?
-      .pay_offer_with_options(offer, amount_msats, payer_note, options.unwrap_or_default())
+      .pay_offer_with_options(offer, amount_msats, payer_note, options)
       .await
-      .map_err(lexe_error("Failed to pay Lexe offer"))
+      .map_err(|error| match (error, key) {
+        // A retry with the same key is safe and, unlike a lookup, needs no data directory.
+        (lni::ApiError::Nwc { code, .. }, Some(key)) if code == "PAYMENT_INDETERMINATE" => coded(
+          "LEXE_PAYMENT_INDETERMINATE",
+          &format!(
+            "Lexe payment outcome is unknown; retry with the same idempotencyKey (Lexe payment id fs_{key})"
+          ),
+        ),
+        (error, _) => lexe_error("Failed to pay Lexe offer")(error),
+      })
   }
 
   #[napi]
