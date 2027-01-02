@@ -303,7 +303,7 @@ pub mod lexe {
     pub use error::indeterminate_payment_id;
     pub use lib::{
         LexeAddressCheck, LexeClientInfo, LexeConfig, LexeHumanBitcoinAddress, LexeNode,
-        LexeReceivingCapabilities,
+        LexePayOfferOptions, LexeReceivingCapabilities,
     };
 }
 

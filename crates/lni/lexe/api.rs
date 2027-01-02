@@ -1,6 +1,7 @@
 use std::{str::FromStr, sync::Arc, time::Duration};
 
 use lexe::{
+    anyhow,
     types::{
         bitcoin::{Amount, Offer as LexeOffer},
         command::{
@@ -24,7 +25,7 @@ use crate::{
 
 use super::{
     error::{indeterminate_payment_error, lexe_error, lexe_pay_error, PaymentLookup},
-    LexeClientInfo, LexeHumanBitcoinAddress,
+    LexeClientInfo, LexeHumanBitcoinAddress, LexePayOfferOptions,
 };
 
 const PAYMENT_PAGE_SIZE: usize = 100;
@@ -606,17 +607,66 @@ fn payer_note_for_lexe(note: Option<String>) -> Result<Option<String>, ApiError>
     Ok(Some(note))
 }
 
+/// The id Lexe stores an offer payment under. Lexe pays each id at most once:
+/// a repeated id returns the payment it already has.
+fn offer_client_payment_id(options: &LexePayOfferOptions) -> Result<ClientPaymentId, ApiError> {
+    match options.idempotency_key.as_deref() {
+        Some(key) => ClientPaymentId::from_str(key)
+            .map_err(|_| invalid_input("idempotency_key must be 64 lowercase hex characters")),
+        None => Ok(ClientPaymentId::generate()),
+    }
+}
+
+/// With the caller's own key, an earlier call may have paid, or may still be
+/// paying, whatever this error says about this call. So no error is a failure:
+/// only a payment that Lexe stored as failed is.
+fn pay_offer_error(
+    error: &anyhow::Error,
+    payment_id: &str,
+    options: &LexePayOfferOptions,
+) -> ApiError {
+    if options.idempotency_key.is_some() {
+        return indeterminate_payment_error(
+            format!("{error:#}"),
+            PaymentLookup::SameKey(payment_id),
+        );
+    }
+    lexe_pay_error(
+        "Failed to pay Lexe offer",
+        "Failed to pay offer",
+        PaymentLookup::PaymentId(payment_id),
+        error,
+    )
+}
+
 pub async fn pay_offer(
     wallet: &LexeWallet,
     offer: String,
     amount_msats: i64,
     payer_note: Option<String>,
 ) -> Result<PayInvoiceResponse, ApiError> {
+    pay_offer_with_options(
+        wallet,
+        offer,
+        amount_msats,
+        payer_note,
+        LexePayOfferOptions::default(),
+    )
+    .await
+}
+
+pub async fn pay_offer_with_options(
+    wallet: &LexeWallet,
+    offer: String,
+    amount_msats: i64,
+    payer_note: Option<String>,
+    options: LexePayOfferOptions,
+) -> Result<PayInvoiceResponse, ApiError> {
     let offer = LexeOffer::from_str(&offer)
         .map_err(|error| invalid_input(format!("Invalid BOLT 12 offer: {error}")))?;
     let payer_note = payer_note_for_lexe(payer_note)?;
-    // Our own id, so an unknown outcome names the payment to look up.
-    let client_payment_id = ClientPaymentId::generate();
+    // Always set the id, so an unknown outcome names the payment to look up.
+    let client_payment_id = offer_client_payment_id(&options)?;
     let payment_id = PaymentId::OfferSend(client_payment_id).to_string();
     let payment = wallet
         .pay_offer(LexePayOfferRequest {
@@ -628,14 +678,7 @@ pub async fn pay_offer(
             metadata: None,
         })
         .await
-        .map_err(|error| {
-            lexe_pay_error(
-                "Failed to pay Lexe offer",
-                "Failed to pay offer",
-                PaymentLookup::PaymentId(&payment_id),
-                &error,
-            )
-        })?;
+        .map_err(|error| pay_offer_error(&error, &payment_id, &options))?;
 
     completed_payment_response(payment)
 }
@@ -774,6 +817,8 @@ pub fn permissions() -> Permissions {
 
 #[cfg(test)]
 mod tests {
+    use lexe_api::error::{NodeApiError, NodeErrorKind};
+
     use super::*;
 
     #[test]
@@ -913,6 +958,74 @@ mod tests {
         .await
         .unwrap_err();
         assert!(matches!(error, ApiError::InvalidInput(_)), "{error:?}");
+    }
+
+    #[test]
+    fn an_offer_idempotency_key_becomes_the_lexe_payment_id() {
+        let options = |key: &str| LexePayOfferOptions {
+            idempotency_key: Some(key.to_owned()),
+        };
+
+        let key = "ab".repeat(32);
+        let id = offer_client_payment_id(&options(&key)).unwrap();
+        assert_eq!(PaymentId::OfferSend(id).to_string(), format!("fs_{key}"));
+
+        let too_long = "ab".repeat(33);
+        let not_hex = "zz".repeat(32);
+        let uppercase = "AB".repeat(32);
+        for key in [
+            "",
+            "ab",
+            too_long.as_str(),
+            not_hex.as_str(),
+            uppercase.as_str(),
+        ] {
+            let error = offer_client_payment_id(&options(key)).unwrap_err();
+            assert!(matches!(error, ApiError::InvalidInput(_)), "{error:?}");
+        }
+    }
+
+    #[test]
+    fn offer_payments_without_an_idempotency_key_get_distinct_ids() {
+        let id = || offer_client_payment_id(&LexePayOfferOptions::default()).unwrap();
+        assert!(id() != id());
+    }
+
+    #[test]
+    fn a_submit_error_is_a_failure_only_without_an_idempotency_key() {
+        let payment_id = format!("fs_{}", "ab".repeat(32));
+        let error = |options: &LexePayOfferOptions| {
+            let refusal = anyhow::Error::new(NodeApiError {
+                kind: NodeErrorKind::Command,
+                msg: "Insufficient balance: Tried to pay 5 sats".to_owned(),
+                ..Default::default()
+            });
+            match pay_offer_error(
+                &refusal.context("Failed to pay offer"),
+                &payment_id,
+                options,
+            ) {
+                ApiError::Nwc { code, message } => (code, message),
+                other => panic!("expected an NWC error, got {other:?}"),
+            }
+        };
+
+        let (code, _) = error(&LexePayOfferOptions::default());
+        assert_eq!(code, "INSUFFICIENT_BALANCE");
+
+        let (code, message) = error(&LexePayOfferOptions {
+            idempotency_key: Some("ab".repeat(32)),
+        });
+        assert_eq!(code, "PAYMENT_INDETERMINATE");
+        assert!(message.contains("Insufficient balance"), "{message}");
+        assert!(
+            message.contains("retry with the same idempotency key"),
+            "{message}"
+        );
+        assert_eq!(
+            crate::lexe::indeterminate_payment_id(&message),
+            Some(payment_id.as_str())
+        );
     }
 
     #[test]

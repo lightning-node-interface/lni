@@ -14,6 +14,7 @@ export type {
   LexeAddressCheck,
   LexeClientInfo,
   LexeHumanBitcoinAddress,
+  LexePayOfferOptions,
   Permissions,
   TlvRecord,
   NodeInfo,

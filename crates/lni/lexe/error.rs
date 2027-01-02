@@ -41,6 +41,8 @@ pub(crate) enum PaymentLookup<'a> {
     /// A Lexe payment id (such as `fs_…` for an offer payment), which
     /// `lookup_invoice` and `list_transactions` accept as `search`.
     PaymentId(&'a str),
+    /// Like `PaymentId`, for an id the caller chose, so a retry with it is safe.
+    SameKey(&'a str),
 }
 
 /// Converts an error from any Lexe SDK call that sends no payment.
@@ -137,6 +139,10 @@ pub(crate) fn indeterminate_payment_error(
         PaymentLookup::PaymentId(id) => {
             format!("call lookup_invoice{LOOKUP_BY_ID}{id}{LOOKUP_BY_ID_END}")
         }
+        PaymentLookup::SameKey(id) => format!(
+            "retry with the same idempotency key, or call lookup_invoice\
+             {LOOKUP_BY_ID}{id}{LOOKUP_BY_ID_END}"
+        ),
     };
     nwc_error(
         "PAYMENT_INDETERMINATE",
