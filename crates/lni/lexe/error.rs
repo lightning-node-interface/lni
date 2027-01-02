@@ -112,19 +112,38 @@ pub(crate) fn lexe_pay_error(
     lexe_error(context, error)
 }
 
+/// How the node's refusals of an offer start when it has already looked for a
+/// payment with the same id and found none (Lexe node v0.10.5 and later).
+const REFUSED_AFTER_LOOKUP: [&str; 6] = [
+    "Insufficient balance",
+    "You don't have any",
+    "Tried to pay",
+    "Couldn't route to this recipient",
+    "Offer has expired",
+    "Payment amount must be",
+];
+
 /// Like [`lexe_pay_error`], for a payment whose id the caller chose, so an
 /// earlier call with that id may have paid.
 ///
 /// An error that proves this call sent nothing says nothing about the earlier
-/// one. Only the node's own refusal is a failure: the node looks for a payment
-/// with the id before it refuses.
+/// one. Only a refusal in [`REFUSED_AFTER_LOOKUP`] is a failure. Any other
+/// `Command` reply is an unknown outcome, because the node also sends one when
+/// it could not read its stored payments. A reply this list does not know costs
+/// a retry, not a second payment.
 pub(crate) fn lexe_repeatable_pay_error(
     context: &str,
     submit_context: &str,
     lookup: PaymentLookup<'_>,
     error: &anyhow::Error,
 ) -> ApiError {
-    if reply(error).is_some_and(|reply| reply.kind == NodeErrorKind::Command) {
+    let refused = reply(error).is_some_and(|reply| {
+        reply.kind == NodeErrorKind::Command
+            && REFUSED_AFTER_LOOKUP
+                .iter()
+                .any(|start| reply.msg.starts_with(start))
+    });
+    if refused {
         return lexe_pay_error(context, submit_context, lookup, error);
     }
     indeterminate_payment_error(format!("{error:#}"), lookup)
@@ -417,7 +436,7 @@ mod tests {
     /// A retry that never reached the node must not read as "nothing was sent":
     /// the first attempt may have paid.
     #[test]
-    fn only_the_nodes_refusal_fails_a_repeatable_payment() {
+    fn only_a_refusal_after_the_lookup_fails_a_repeatable_payment() {
         let id = format!("fs_{}", "ab".repeat(32));
         let repeat = |error: anyhow::Error| {
             nwc(lexe_repeatable_pay_error(
@@ -440,13 +459,38 @@ mod tests {
             }
         }
 
+        for refusal in [
+            "You don't have any usable Lightning channels.",
+            "Tried to pay 5000 sats. The maximum amount that you can route to this recipient is 0 sats",
+            "Couldn't route to this recipient with any amount: no path found",
+            "Offer has expired",
+            "Payment amount must be greater than the minimum amount (5 sats) specified by the offer.",
+        ] {
+            let error = reply(NodeErrorKind::Command, refusal).context("Failed to pay offer");
+            assert_ne!(repeat(error).0, "PAYMENT_INDETERMINATE", "{refusal}");
+        }
+
+        // The node could not read the earlier payment, or (before v0.10.5)
+        // refuses a repeated id.
+        for ambiguous in [
+            "Couldn't check for existing payment: Insufficient balance",
+            "Could not get existing payment: timed out",
+            "Detected duplicate attempt trying to pay this offer. Please refresh and try again.",
+            "Already tried to pay this offer: Payment already exists: completed",
+            "a reply this version does not know",
+        ] {
+            let error = reply(NodeErrorKind::Command, ambiguous).context("Failed to pay offer");
+            assert_eq!(repeat(error).0, "PAYMENT_INDETERMINATE", "{ambiguous}");
+        }
+
         // A revoked credential and an error while waiting for the result.
         let revoked = reply(NodeErrorKind::Connect, REJECTED_CREDENTIAL_MARKERS[0]);
         assert_eq!(
             repeat(revoked.context("Failed to pay offer")).0,
             "PAYMENT_INDETERMINATE"
         );
-        let waiting = reply(NodeErrorKind::Command, "detail").context("Failed to get payment");
+        let waiting =
+            reply(NodeErrorKind::Command, "Insufficient balance").context("Failed to get payment");
         assert_eq!(repeat(waiting).0, "PAYMENT_INDETERMINATE");
     }
 

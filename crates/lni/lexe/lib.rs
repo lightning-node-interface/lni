@@ -67,8 +67,8 @@ pub struct LexeHumanBitcoinAddress {
 pub struct LexePayOfferOptions {
     /// 64 lowercase hex characters that identify this payment. Lexe pays a key at
     /// most once, so use a new key for each payment and the same key, offer and
-    /// amount to retry it. A retry gives the result of the payment Lexe already
-    /// has: it waits while that payment is pending and fails if it failed.
+    /// amount to retry it. If Lexe already has the payment, a retry waits while
+    /// it is pending, returns it if it completed and fails if it failed.
     /// Without a key, every call is a new payment.
     #[cfg_attr(feature = "uniffi", uniffi(default = None))]
     pub idempotency_key: Option<String>,
@@ -311,8 +311,9 @@ impl LexeNode {
     }
 
     /// Like `pay_offer`, but a payment with an idempotency key is safe to retry.
-    /// With a key, `PAYMENT_INDETERMINATE` also covers a call that did not reach
-    /// Lexe, because an earlier call may have paid: retry with the same key.
+    /// With a key, an error that leaves the outcome of an earlier call unknown is
+    /// `PAYMENT_INDETERMINATE`, even if this call sent nothing: retry with the
+    /// same key.
     pub async fn pay_offer_with_options(
         &self,
         offer: String,
