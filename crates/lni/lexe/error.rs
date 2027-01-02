@@ -112,6 +112,24 @@ pub(crate) fn lexe_pay_error(
     lexe_error(context, error)
 }
 
+/// Like [`lexe_pay_error`], for a payment whose id the caller chose, so an
+/// earlier call with that id may have paid.
+///
+/// An error that proves this call sent nothing says nothing about the earlier
+/// one. Only the node's own refusal is a failure: the node looks for a payment
+/// with the id before it refuses.
+pub(crate) fn lexe_repeatable_pay_error(
+    context: &str,
+    submit_context: &str,
+    lookup: PaymentLookup<'_>,
+    error: &anyhow::Error,
+) -> ApiError {
+    if reply(error).is_some_and(|reply| reply.kind == NodeErrorKind::Command) {
+        return lexe_pay_error(context, submit_context, lookup, error);
+    }
+    indeterminate_payment_error(format!("{error:#}"), lookup)
+}
+
 const LOOKUP_BY_ID: &str = " with search \"";
 const LOOKUP_BY_ID_END: &str = "\" before retrying";
 
@@ -394,6 +412,42 @@ mod tests {
         ] {
             assert!(!refused_before_sending(kind), "{kind:?}");
         }
+    }
+
+    /// A retry that never reached the node must not read as "nothing was sent":
+    /// the first attempt may have paid.
+    #[test]
+    fn only_the_nodes_refusal_fails_a_repeatable_payment() {
+        let id = format!("fs_{}", "ab".repeat(32));
+        let repeat = |error: anyhow::Error| {
+            nwc(lexe_repeatable_pay_error(
+                "Failed to pay Lexe offer",
+                "Failed to pay offer",
+                PaymentLookup::PaymentId(&id),
+                &error,
+            ))
+        };
+        let mut kinds = NodeErrorKind::KINDS.to_vec();
+        kinds.push(NodeErrorKind::Unknown(999));
+        for kind in kinds {
+            let error = reply(kind, "Insufficient balance").context("Failed to pay offer");
+            let (code, message) = repeat(error);
+            if kind == NodeErrorKind::Command {
+                assert_eq!(code, "INSUFFICIENT_BALANCE");
+            } else {
+                assert_eq!(code, "PAYMENT_INDETERMINATE", "{kind:?}");
+                assert_eq!(indeterminate_payment_id(&message), Some(id.as_str()));
+            }
+        }
+
+        // A revoked credential and an error while waiting for the result.
+        let revoked = reply(NodeErrorKind::Connect, REJECTED_CREDENTIAL_MARKERS[0]);
+        assert_eq!(
+            repeat(revoked.context("Failed to pay offer")).0,
+            "PAYMENT_INDETERMINATE"
+        );
+        let waiting = reply(NodeErrorKind::Command, "detail").context("Failed to get payment");
+        assert_eq!(repeat(waiting).0, "PAYMENT_INDETERMINATE");
     }
 
     #[test]

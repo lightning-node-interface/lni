@@ -61,7 +61,7 @@ an error thrown by your own `onInvoiceEvents` callback, which is passed through.
 | Code | Meaning | What to do |
 | --- | --- | --- |
 | `LEXE_INVALID_INPUT` | The request was rejected before anything was sent: bad credentials, network, address, amount or option. The message says which. | Fix the input; retrying the same request fails again. |
-| `LEXE_PAYMENT_INDETERMINATE` | A payment may have been sent: a Lightning payment timed out, Lexe failed after accepting it or its reply could not be read, or an on-chain send failed after submission or returned an unreadable response. | Do not prepare a new payment. Call `lookupInvoice` with the payment hash, or for an offer with the `search` value the message names (a payment id, matched exactly), or check `listTransactions`. An offer payment with an `idempotencyKey` can be retried with the same key; an on-chain retry must reuse the same prepared transaction (same payment id). |
+| `LEXE_PAYMENT_INDETERMINATE` | A payment may have been sent: a Lightning payment timed out, Lexe failed after accepting it or its reply could not be read, an offer payment with an `idempotencyKey` did not reach Lexe, or an on-chain send failed after submission or returned an unreadable response. | Do not prepare a new payment. Call `lookupInvoice` with the payment hash, or for an offer with the `search` value the message names (a payment id, matched exactly), or check `listTransactions`. Retry an offer payment that has an `idempotencyKey` with the same key; an on-chain retry must reuse the same prepared transaction (same payment id). |
 | `LEXE_REQUEST_FAILED` | Lexe refused the request, the credentials were rejected, or the network failed. No payment outcome is in doubt. | Retry later, or reconnect the wallet if Lexe stopped accepting its credentials. The message omits upstream detail, which may be sensitive. |
 | `LEXE_NODE_CLOSED` | `close()` was already called. | Create a new `LexeNode`. |
 | `LEXE_CONNECT_UNAVAILABLE` | A LexeConnect mailbox request failed; the attempt is still live. | Poll again. `waitForResponse()` retries with backoff. |
@@ -76,8 +76,8 @@ for example because the process is suspended or the network changes, the call
 rejects with `LEXE_PAYMENT_INDETERMINATE` even if the payment went through. Look
 the payment up before you pay again. Lookups need the `read_payments` scope.
 
-To make an offer payment safe to retry, pass your own `idempotencyKey`, a
-64-character hex string:
+To make an offer payment safe to retry, pass your own `idempotencyKey`, 64
+lowercase hex characters:
 
 ```js
 const idempotencyKey = randomBytes(32).toString('hex') // from node:crypto
@@ -85,12 +85,28 @@ const idempotencyKey = randomBytes(32).toString('hex') // from node:crypto
 await node.payOffer(offer, amountMsats, payerNote, { idempotencyKey })
 ```
 
-After an unknown outcome, or if your process stopped before it saw the result,
-call `payOffer` again with the same key. If Lexe already has the payment, it
-returns that payment and does not pay again. This also works without a `dataDir`,
-which lookups need. Use a new key for each new payment: a repeated key returns
-the first payment even if the offer or amount differs, and a payment that failed
-stays failed. Without a key, every call is a new payment.
+Lexe pays a key at most once. If the call rejects with
+`LEXE_PAYMENT_INDETERMINATE`, or your process stopped before it saw the result,
+call `payOffer` again on the same wallet with the same key, offer and amount:
+
+| Result of a call with a key | Meaning | Next step |
+| --- | --- | --- |
+| Resolves | The payment completed. | Done. |
+| Still waiting | The payment is pending. The call has no time limit. | Wait, or retry later with the same key. |
+| `LEXE_PAYMENT_INDETERMINATE` | The outcome is unknown, or Lexe could not be reached. An earlier call may have paid. | Retry with the same key. Never switch to a new key here. |
+| `LEXE_REQUEST_FAILED` | The payment failed, or Lexe refused it. | A failed payment stays failed for its key. Use a new key to pay again. |
+
+- Use a new key for each new payment. A repeated key gives the result of the
+  first payment even if the offer or amount differs.
+- Do not run two calls with the same key at the same time. Lexe can refuse one
+  while the other pays.
+- Retries need Lexe node 0.10.5 or later; check
+  `getReceivingCapabilities().nodeVersion`. An older node refuses a repeated key
+  even if the payment completed.
+- Retries do not need a `dataDir`, which lookups do. Reading the result needs the
+  `read_payments` scope.
+
+Without a key, every call is a new payment.
 
 One LexeConnect attempt owns a private response key in memory. Keep the same
 `LexeConnect` instance through approval. A Vercel function cannot rely on a

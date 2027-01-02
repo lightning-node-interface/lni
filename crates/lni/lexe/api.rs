@@ -23,7 +23,10 @@ use crate::{
 };
 
 use super::{
-    error::{indeterminate_payment_error, lexe_error, lexe_pay_error, PaymentLookup},
+    error::{
+        indeterminate_payment_error, lexe_error, lexe_pay_error, lexe_repeatable_pay_error,
+        PaymentLookup,
+    },
     LexeClientInfo, LexeHumanBitcoinAddress, LexePayOfferOptions,
 };
 
@@ -611,12 +614,28 @@ fn payer_note_for_lexe(note: Option<String>) -> Result<Option<String>, ApiError>
 fn offer_client_payment_id(options: &LexePayOfferOptions) -> Result<ClientPaymentId, ApiError> {
     match options.idempotency_key.as_deref() {
         Some(key) => ClientPaymentId::from_str(key)
-            .map_err(|_| invalid_input("idempotency_key must be a 64-character hex string")),
+            .map_err(|_| invalid_input("idempotency_key must be 64 lowercase hex characters")),
         None => Ok(ClientPaymentId::generate()),
     }
 }
 
 pub async fn pay_offer(
+    wallet: &LexeWallet,
+    offer: String,
+    amount_msats: i64,
+    payer_note: Option<String>,
+) -> Result<PayInvoiceResponse, ApiError> {
+    pay_offer_with_options(
+        wallet,
+        offer,
+        amount_msats,
+        payer_note,
+        LexePayOfferOptions::default(),
+    )
+    .await
+}
+
+pub async fn pay_offer_with_options(
     wallet: &LexeWallet,
     offer: String,
     amount_msats: i64,
@@ -640,7 +659,12 @@ pub async fn pay_offer(
         })
         .await
         .map_err(|error| {
-            lexe_pay_error(
+            // An earlier call with the caller's key may have paid.
+            let pay_error = match options.idempotency_key {
+                Some(_) => lexe_repeatable_pay_error,
+                None => lexe_pay_error,
+            };
+            pay_error(
                 "Failed to pay Lexe offer",
                 "Failed to pay offer",
                 PaymentLookup::PaymentId(&payment_id),
@@ -920,7 +944,6 @@ mod tests {
             "lno1zcss9mk8y3wkklfvevcrszlmu23kfrxh49px20665dqwmn4p72pksese".to_owned(),
             1_000,
             Some("a".repeat(201)),
-            LexePayOfferOptions::default(),
         )
         .await
         .unwrap_err();
@@ -939,7 +962,14 @@ mod tests {
 
         let too_long = "ab".repeat(33);
         let not_hex = "zz".repeat(32);
-        for key in ["", "ab", too_long.as_str(), not_hex.as_str()] {
+        let uppercase = "AB".repeat(32);
+        for key in [
+            "",
+            "ab",
+            too_long.as_str(),
+            not_hex.as_str(),
+            uppercase.as_str(),
+        ] {
             let error = offer_client_payment_id(&options(key)).unwrap_err();
             assert!(matches!(error, ApiError::InvalidInput(_)), "{error:?}");
         }

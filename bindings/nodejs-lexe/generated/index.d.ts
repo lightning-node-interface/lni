@@ -129,9 +129,10 @@ export interface LexeHumanBitcoinAddress {
 /** Options for paying a BOLT 12 offer. */
 export interface LexePayOfferOptions {
   /**
-   * A 64-character hex string that identifies this payment. Use a new key for
-   * each payment and the same key to retry it: Lexe returns the payment it
-   * already has for a key, whatever its status, instead of paying again.
+   * 64 lowercase hex characters that identify this payment. Lexe pays a key at
+   * most once, so use a new key for each payment and the same key, offer and
+   * amount to retry it. A retry gives the result of the payment Lexe already
+   * has: it waits while that payment is pending and fails if it failed.
    * Without a key, every call is a new payment.
    */
   idempotencyKey?: string

@@ -65,9 +65,10 @@ pub struct LexeHumanBitcoinAddress {
 #[cfg_attr(feature = "napi_rs", napi(object))]
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct LexePayOfferOptions {
-    /// A 64-character hex string that identifies this payment. Use a new key for
-    /// each payment and the same key to retry it: Lexe returns the payment it
-    /// already has for a key, whatever its status, instead of paying again.
+    /// 64 lowercase hex characters that identify this payment. Lexe pays a key at
+    /// most once, so use a new key for each payment and the same key, offer and
+    /// amount to retry it. A retry gives the result of the payment Lexe already
+    /// has: it waits while that payment is pending and fails if it failed.
     /// Without a key, every call is a new payment.
     #[cfg_attr(feature = "uniffi", uniffi(default = None))]
     pub idempotency_key: Option<String>,
@@ -306,16 +307,12 @@ impl LexeNode {
         amount_msats: i64,
         payer_note: Option<String>,
     ) -> Result<PayInvoiceResponse, ApiError> {
-        self.pay_offer_with_options(
-            offer,
-            amount_msats,
-            payer_note,
-            LexePayOfferOptions::default(),
-        )
-        .await
+        crate::lexe::api::pay_offer(&self.wallet, offer, amount_msats, payer_note).await
     }
 
     /// Like `pay_offer`, but a payment with an idempotency key is safe to retry.
+    /// With a key, `PAYMENT_INDETERMINATE` also covers a call that did not reach
+    /// Lexe, because an earlier call may have paid: retry with the same key.
     pub async fn pay_offer_with_options(
         &self,
         offer: String,
@@ -323,7 +320,14 @@ impl LexeNode {
         payer_note: Option<String>,
         options: LexePayOfferOptions,
     ) -> Result<PayInvoiceResponse, ApiError> {
-        crate::lexe::api::pay_offer(&self.wallet, offer, amount_msats, payer_note, options).await
+        crate::lexe::api::pay_offer_with_options(
+            &self.wallet,
+            offer,
+            amount_msats,
+            payer_note,
+            options,
+        )
+        .await
     }
 
     pub async fn lookup_invoice(
