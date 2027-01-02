@@ -311,9 +311,9 @@ impl LexeNode {
     }
 
     /// Like `pay_offer`, but a payment with an idempotency key is safe to retry.
-    /// With a key, an error that leaves the outcome of an earlier call unknown is
-    /// `PAYMENT_INDETERMINATE`, even if this call sent nothing: retry with the
-    /// same key.
+    /// With a key, `PAYMENT_FAILED` means that Lexe stored the payment as failed.
+    /// Every other error after the input checks is `PAYMENT_INDETERMINATE`, even
+    /// if this call sent nothing: retry with the same key.
     pub async fn pay_offer_with_options(
         &self,
         offer: String,
